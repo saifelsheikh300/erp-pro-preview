@@ -307,3 +307,12 @@ body.mz .mz-dash{padding:20px 22px 40px;}
 body.mz.dark .mz-kpi, body.mz.dark .mz-card, body.mz.dark .mz-qbtn{background:var(--mz-surface); border-color:var(--mz-line);}
 body.mz.dark .mz-dash-table .e15-tbl tr.e15-row:hover td{background:var(--mz-purple-50);}
 body.mz.dark .mz-bars .axis{fill:var(--mz-mute);}
+
+/* dashboard tabs */
+.mz-tabs{display:flex; gap:6px; border-bottom:1px solid var(--mz-line); margin:0 0 16px;}
+.mz-tab{border:0; background:transparent; font-family:inherit; font-size:13px; font-weight:600; color:var(--mz-mute);
+  padding:9px 14px; cursor:pointer; border-bottom:2px solid transparent; border-radius:6px 6px 0 0;
+  transition:color .15s ease, background-color .15s ease, border-color .15s ease;}
+.mz-tab:hover{color:var(--mz-ink); background:var(--mz-line-2);}
+.mz-tab.on{color:var(--mz-purple); border-bottom-color:var(--mz-purple); background:transparent;}
+body.mz.dark .mz-tab:hover{background:var(--mz-line-2);}
