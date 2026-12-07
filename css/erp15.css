@@ -136,3 +136,5 @@
 .e15-field label .req{order:-1;}
 .e15-title .e15-demo-tag{margin-right:8px;}
 .e15-form .e15-grid{margin-bottom:2px;}
+
+.e15-form-side{order:0;} .e15-form-main{order:1;}
