@@ -246,12 +246,12 @@
   (function () {
     var s3 = document.createElement('style');
     s3.textContent = [
-      '.ex-rail{position:fixed;left:0;right:auto;top:48px;bottom:0;width:48px;background:#fff;border-right:1px solid var(--ex-border);display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;z-index:40;}',
+      '.ex-rail{position:fixed;right:0;left:auto;top:48px;bottom:0;width:48px;background:#fff;border-left:1px solid var(--ex-border);display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;z-index:40;}',
       '.ex-rail-i{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:oklch(0.586 0 0);cursor:pointer;}',
       '.ex-rail-i:hover{background:oklch(0.964 0 0);color:oklch(0.205 0 0);}',
       '.ex-rail-i.on{background:oklch(0.964 0 0);color:oklch(0.205 0 0);}',
       '.ex-rail-i svg{width:16px;height:16px;}',
-      'body{padding-left:48px !important;padding-right:0 !important;}',
+      'body{padding-right:48px !important;padding-left:0 !important;}',
       '.header .ex-hide{display:none !important;}',
       '.ex-help{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:oklch(0.586 0 0);cursor:pointer;border-radius:6px;}',
       '.ex-help:hover{background:oklch(0.964 0 0);}',
@@ -302,6 +302,15 @@
 
     function tidy_() {
       rail_();
+      var meta_ = document.querySelector('.header-meta'); if (meta_) meta_.classList.add('ex-hide');
+      var hr_ = document.querySelector('.header-right');
+      if (hr_) {
+        Array.prototype.forEach.call(hr_.querySelectorAll('button.icon-btn'), function (e) {
+          if (!(e.textContent || '').trim() && !e.querySelector('svg')) e.classList.add('ex-hide');
+        });
+        var ham_ = document.querySelector('.header-left button.icon-btn');
+        if (ham_ && ham_.parentElement === document.querySelector('.header-left')) hr_.appendChild(ham_);
+      }
       var hl = document.querySelector('.header-left');
       if (hl) {
         Array.prototype.forEach.call(hl.querySelectorAll('*'), function (e) {
