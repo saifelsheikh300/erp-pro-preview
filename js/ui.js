@@ -307,7 +307,17 @@
       var hr_ = document.querySelector('.header-right');
       if (hr_) {
         Array.prototype.forEach.call(hr_.querySelectorAll('button.icon-btn'), function (e) {
-          if (!(e.textContent || '').trim() && !e.querySelector('svg')) e.classList.add('ex-hide');
+          var tx = (e.textContent || '').trim();
+          if (!tx && !e.querySelector('svg')) e.classList.add('ex-hide');
+          if (tx.indexOf('\u2600') > -1 || tx.indexOf('\u{1F31E}') > -1 || tx.indexOf('\u{1F506}') > -1) e.classList.add('ex-hide');
+        });
+        Array.prototype.forEach.call(hr_.querySelectorAll('div'), function (e) {
+          var tx = (e.textContent || '').trim();
+          if (tx.indexOf('\u{1F514}') > -1 && !e.querySelector('svg')) {
+            var num = tx.replace('\u{1F514}', '').trim();
+            e.innerHTML = '<span class="ex-bell">' + svg_('bell') + '</span>' + (num ? '<span class="ex-bell-n">' + num + '</span>' : '');
+            e.style.position = 'relative';
+          }
         });
         var ham_ = document.querySelector('.header-left button.icon-btn');
         if (ham_ && ham_.parentElement === document.querySelector('.header-left')) hr_.appendChild(ham_);
