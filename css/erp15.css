@@ -138,3 +138,16 @@
 .e15-form .e15-grid{margin-bottom:2px;}
 
 .e15-form-side{order:0;} .e15-form-main{order:1;}
+
+.e15-cards4{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; padding:0 14px 10px;}
+.e15-cards4 .e15-numcard{padding:12px 14px;}
+.e15-cards4 .e15-numcard .val{font-size:17px;}
+.e15-block{background:var(--e15-surface); border:1px solid var(--e15-border); border-radius:8px; padding:10px 14px; margin:0 14px 10px;}
+.e15-block-h{font-size:12.5px; font-weight:600; margin-bottom:8px;}
+.e15-sc{display:grid; grid-template-columns:repeat(3,1fr); gap:4px 18px;}
+.e15-sc-i{display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--e15-text); padding:4px 0; cursor:pointer;}
+.e15-sc-i:hover{text-decoration:underline;}
+.e15-sc-ico svg{width:14px; height:14px; color:var(--e15-muted);}
+.e15-secs{display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0 0 10px;}
+.e15-sec-link{font-size:12.5px; padding:4px 0; cursor:pointer;}
+.e15-sec-link:hover{text-decoration:underline;}
