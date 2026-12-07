@@ -114,6 +114,7 @@
     op.firstMovement = await earliestMovement_();
     op.suggestedDate = op.firstMovement ? dayBefore_(op.firstMovement) : today_();
     op.date = String(op.report.openingDate || op.suggestedDate || today_()).slice(0, 10);
+    prefillFromReport_();
     op.loaded = true;
   }
 
@@ -138,6 +139,35 @@
       if (box) { box.focus(); try { box.setSelectionRange(box.value.length, box.value.length); } catch (e) {} }
     } catch (e) { errToast_(e); }
     op.stockBusy = false;
+  }
+
+  // تعبئة الخانات من الأرصدة المحفوظة (التقرير بيرجع السطور بالاسم مش بالـid)
+  function prefillFromReport_() {
+    var r = op.report || {};
+    if (!r.hasOpening) return;
+    function sameName(a, b) { return String(a == null ? '' : a).trim() === String(b == null ? '' : b).trim(); }
+    (r.customers || []).forEach(function (l) {
+      var c = op.customers.filter(function (x) { return sameName(x.name, l.name); })[0];
+      if (c) op.amounts[c.id] = l.amount;
+    });
+    (r.suppliers || []).forEach(function (l) {
+      var s = op.suppliers.filter(function (x) { return sameName(x.name, l.name); })[0];
+      if (s) op.supAmounts[s.id] = l.amount;
+    });
+    (r.treasury || []).forEach(function (l) {
+      var t = op.treasury.filter(function (x) { return sameName(x.name, l.name); })[0];
+      if (t) op.treAmounts[t.id] = l.amount;
+    });
+    (r.stock || []).forEach(function (l) {
+      var it = op.items.filter(function (x) { return sameName(x.variant_code, l.name) || sameName(x.product_name, l.name); })[0];
+      var code = it ? (it.variant_code || it.code) : String(l.name || '');
+      if (code) op.stock[code] = { qty: l.qty, cost: l.cost };
+    });
+    (r.equity || []).forEach(function (l) {
+      op.equity = num_(num_(op.equity) + num_(l.amount));
+      var a = op.equityAccounts.filter(function (x) { return sameName(x.name, l.name); })[0];
+      if (a) op.equityAccount = a.id;
+    });
   }
 
   // ---------- حسابات ----------
