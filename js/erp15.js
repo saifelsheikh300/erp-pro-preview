@@ -186,7 +186,7 @@
 
   function lineChart(el, series) {
     if (!el) return;
-    var w = el.clientWidth || 620, h = 250, padR = 54, padB = 26, padT = 14, padL = 8;
+    var w = el.clientWidth || 620, h = 215, padR = 54, padB = 26, padT = 14, padL = 8;
     var max = 0;
     series.forEach(function (s) { s.pts.forEach(function (p) { if (p > max) max = p; }); });
     if (!max) max = 100;
@@ -214,7 +214,7 @@
 
   function barChart(el, data) {
     if (!el) return;
-    var w = el.clientWidth || 380, h = 230, padB = 30, padT = 12, padR = 46, padL = 8;
+    var w = el.clientWidth || 380, h = 200, padB = 30, padT = 12, padR = 46, padL = 8;
     var max = Math.max.apply(null, data.map(function (d) { return d.v; }).concat([1]));
     var bw = Math.min(46, (w - padR - padL) / data.length * 0.42);
     var out = ['<svg class="mz-line" viewBox="0 0 ' + w + ' ' + h + '">'];
@@ -836,10 +836,10 @@
       + '<div class="doc__row"><span>تاريخ الإصدار</span><b>' + dmy_(r.date) + '</b></div>'
       + '<div class="doc__row"><span>تاريخ الاستحقاق</span><b>' + dmy_(r.due) + '</b></div></div></header>'
       + '<section class="mz-print__party"><h2>بيانات العميل</h2>'
-      + '<div><b>' + E.esc(r.customer || 'عميل نقدي') + '</b>'
-      + '<span>' + E.esc(r.address || 'القاهرة، مصر') + '</span>'
+      + '<div class="party__box"><b>' + E.esc(r.customer || 'عميل نقدي') + '</b>'
+      + '<span>' + E.esc(r.address || '—') + '</span>'
       + '<span>هاتف: ' + E.esc(r.phone || '—') + '</span>'
-      + '<span>الرقم الضريبي: ' + E.esc(r.taxNo || '—') + '</span></div></section>'
+      + '<span class="party__tax">الرقم الضريبي: ' + E.esc(r.taxNo || '—') + '</span></div></section>'
       + '<table class="mz-print__items"><thead><tr>'
       + '<th>م</th><th>كود الصنف</th><th>الوصف</th><th>الكمية</th><th>الوحدة</th>'
       + '<th>سعر الوحدة</th><th>الخصم</th><th>الضريبة</th><th>الإجمالي</th></tr></thead>'
@@ -855,7 +855,7 @@
       + '<div class="mz-print__words">' + amountWords_(tot) + '</div>'
       + '<footer class="mz-print__foot"><div class="notes"><b>ملاحظات وشروط الدفع</b>'
       + '<span>' + E.esc(r.notesText || 'السداد خلال ٣٠ يومًا من تاريخ الإصدار. البضاعة المباعة لا تُرد بعد ١٤ يومًا.') + '</span></div>'
-      + '<div class="meta"><span>صفحة ١ من ١</span><span>تاريخ الطباعة: ' + dmy_(new Date()) + '</span></div></footer>'
+      + '<div class="meta"><span>صفحة ١ من ١</span><span>تاريخ الطباعة: ' + dmy_(new Date().toISOString().slice(0,10)) + '</span></div></footer>'
       + '</div>';
   }
   E.printDoc = function (kind, id, preview) {
