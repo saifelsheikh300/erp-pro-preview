@@ -254,9 +254,7 @@
           return '<div class="nav-item' + (cur === it.key ? ' active' : '') + '" data-key="' + it.key + '" onclick="navigate(\'' + it.key + '\')">'
             + '<span class="nav-icon">' + it.icon + '</span><span>' + it.label + '</span></div>';
         }).join('')
-      + '<div class="ex-nav-group" data-g="account"><div class="ex-nav-body">'
-      + '<div class="nav-item" onclick="handleLogout()"><span class="nav-icon">🚪</span><span>تسجيل الخروج</span></div>'
-      + '</div></div>';
+      ;
     nav.innerHTML = html;
   }
   window.exBackDesk_ = function () { try { navigate('desktop'); } catch (e) {} };
@@ -294,7 +292,8 @@
     });
     SOON.forEach(function (s) {
       html += '<div class="ex-mod soon"><div class="ex-mod-ico">' + s.icon + '</div>'
-        + '<div class="ex-mod-name">' + s.label + '</div><div class="ex-mod-sub">قريبًا</div></div>';
+        + '<div class="ex-mod-name">' + s.label + '</div>'
+        + '<div><span class="ex-soon-badge">قريبًا</span></div></div>';
     });
     html += '</div>';
     return html;
@@ -387,6 +386,49 @@
       }
     }
   } catch (e) {}
+
+  // ---------- قائمة المستخدم في الهيدر (فيها تسجيل الخروج) ----------
+  (function () {
+    var css = document.createElement('style');
+    css.textContent = ''
+      + '.ex-user-chip{position:relative;cursor:pointer;}'
+      + '.ex-user-menu{position:absolute;top:calc(100% + 8px);inset-inline-end:0;min-width:190px;background:var(--ex-panel-solid);'
+      + 'border:1px solid var(--ex-border);border-radius:10px;box-shadow:0 12px 28px rgba(0,0,0,.12);padding:6px;display:none;z-index:60;}'
+      + '.ex-user-menu.open{display:block;}'
+      + '.ex-user-menu .ex-um-head{padding:8px 10px;border-bottom:1px solid var(--ex-border);margin-bottom:4px;}'
+      + '.ex-user-menu .ex-um-name{font-size:13px;font-weight:700;color:var(--ex-strong);}'
+      + '.ex-user-menu .ex-um-role{font-size:11px;color:var(--ex-muted);}'
+      + '.ex-user-menu .ex-um-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:7px;font-size:13px;color:var(--ex-strong);}'
+      + '.ex-user-menu .ex-um-item:hover{background:var(--ex-btn-hover);}'
+      + '.ex-mod.soon{opacity:.5;cursor:default;border-style:dashed;}'
+      + '.ex-mod.soon:hover{transform:none;box-shadow:none;}'
+      + '.ex-soon-badge{display:inline-block;margin-top:6px;font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;'
+      + 'background:var(--ex-muted-bg);color:var(--ex-muted-fg);border:1px solid var(--ex-muted-bd);}';
+    document.head.appendChild(css);
+
+    function build_() {
+      var chip = document.querySelector('.user-avatar');
+      if (!chip || chip.parentElement.classList.contains('ex-user-chip')) return;
+      var box = chip.parentElement;
+      box.classList.add('ex-user-chip');
+      var name = (document.querySelector('.uname') || {}).textContent || '';
+      var role = (document.querySelector('.urole') || {}).textContent || '';
+      var m = document.createElement('div');
+      m.className = 'ex-user-menu';
+      m.innerHTML = '<div class="ex-um-head"><div class="ex-um-name">' + name + '</div>'
+        + '<div class="ex-um-role">' + role + '</div></div>'
+        + '<div class="ex-um-item" onclick="handleLogout()">🚪 تسجيل الخروج</div>';
+      box.appendChild(m);
+      box.addEventListener('click', function (ev) {
+        if (ev.target.closest('.ex-user-menu')) return;
+        m.classList.toggle('open');
+      });
+      document.addEventListener('click', function (ev) {
+        if (!box.contains(ev.target)) m.classList.remove('open');
+      });
+    }
+    [800, 2000, 4000].forEach(function (ms) { setTimeout(build_, ms); });
+  })();
 
   var origNav = window.navigate;
   window.navigate = function (key) {
