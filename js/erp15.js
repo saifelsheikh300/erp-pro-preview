@@ -4,6 +4,11 @@
   'use strict';
   var E = {};
   window.ERP15 = E;
+  function e15Ready_() { try { document.body.classList.add('e15-ready'); } catch (e) {} }
+  e15Ready_();
+  document.addEventListener('DOMContentLoaded', e15Ready_);
+  window.addEventListener('load', e15Ready_);
+  setTimeout(e15Ready_, 1200);
 
   /* ---------------- icons ---------------- */
   var I = {
