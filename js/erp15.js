@@ -75,21 +75,22 @@
   /* ---------------- browser-only store (localStorage, never the database) ---------------- */
   var KEY = 'erp15_store_v1';
   function seed_() {
+    var iso_ = function (d) { var x = new Date(); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
     var mk = function (id, no, customer, company, date, due, status, items) {
       return { id: id, no: no, customer: customer, company: company, date: date, due: due, status: status,
                items: items, notes: 6, likes: 0, comments: 0, createdBy: 'سيف' };
     };
     return {
       invoices: [
-        mk('d1', 'SINV-2026-00005', 'Grant Plastics Ltd', 'شركة النيل للتجارة', '2026-05-19', '2026-06-18', 'overdue',
+        mk('d1', 'SINV-2026-00005', 'Grant Plastics Ltd', 'شركة النيل للتجارة', iso_(-6), iso_(24), 'overdue',
            [{ n: 'Smartphone', q: 20, r: 1000 }, { n: 'Book', q: 10, r: 0 }]),
-        mk('d2', 'SINV-2026-00004', 'West View Software Ltd', 'شركة النيل للتجارة', '2026-05-18', '2026-06-17', 'paid',
+        mk('d2', 'SINV-2026-00004', 'West View Software Ltd', 'شركة النيل للتجارة', iso_(-12), iso_(18), 'paid',
            [{ n: 'Laptop', q: 40, r: 800 }]),
-        mk('d3', 'SINV-2026-00003', 'West View Software Ltd', 'شركة النيل للتجارة', '2026-05-17', '2026-06-16', 'overdue',
+        mk('d3', 'SINV-2026-00003', 'West View Software Ltd', 'شركة النيل للتجارة', iso_(-18), iso_(12), 'overdue',
            [{ n: 'Television', q: 254, r: 900 }]),
-        mk('d4', 'SINV-2026-00002', 'Palmer Productions Ltd', 'شركة النيل للتجارة', '2026-05-16', '2026-06-15', 'paid',
+        mk('d4', 'SINV-2026-00002', 'Palmer Productions Ltd', 'شركة النيل للتجارة', iso_(-24), iso_(6), 'paid',
            [{ n: 'Coffee Mug', q: 17, r: 890 }]),
-        mk('d5', 'SINV-2026-00001', 'Grant Plastics Ltd', 'شركة النيل للتجارة', '2026-05-15', '2026-06-14', 'overdue',
+        mk('d5', 'SINV-2026-00001', 'Grant Plastics Ltd', 'شركة النيل للتجارة', iso_(-2), iso_(28), 'overdue',
            [{ n: 'Sneakers', q: 670, r: 100 }])
       ],
       customers: [
@@ -745,7 +746,137 @@
     if (r) { r.status = 'draft'; saveS_(S); }
     E.listInvoices();
   };
-  E.printInvoice = function () { try { window.print(); } catch (e) {} };
+  /* ---------------- A4 print documents (built by us) ---------------- */
+  var DOC_TITLES = {
+    invoice: 'فاتورة مبيعات', quotation: 'عرض سعر', order: 'أمر بيع',
+    delivery: 'إذن تسليم', purchase: 'فاتورة مشتريات', journal: 'قيد يومية'
+  };
+  function numWords_(n) {
+    n = Math.floor(Math.abs(Number(n) || 0));
+    if (!n) return 'صفر';
+    var ones = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة',
+      'عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
+    var tens = ['', '', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
+    var hund = ['', 'مائة', 'مئتان', 'ثلاثمائة', 'أربعمائة', 'خمسمائة', 'ستمائة', 'سبعمائة', 'ثمانمائة', 'تسعمائة'];
+    function under1000(x) {
+      var out = [], h = Math.floor(x / 100), r = x % 100;
+      if (h) out.push(hund[h]);
+      if (r) {
+        if (r < 20) out.push(ones[r]);
+        else { var t = Math.floor(r / 10), u = r % 10; out.push(u ? (ones[u] + ' و' + tens[t]) : tens[t]); }
+      }
+      return out.join(' و');
+    }
+    var parts = [];
+    [[1000000000, 'مليار'], [1000000, 'مليون'], [1000, 'ألف']].forEach(function (g) {
+      var c = Math.floor(n / g[0]);
+      if (c) { parts.push(under1000(c) + ' ' + g[1]); n -= c * g[0]; }
+    });
+    if (n) parts.push(under1000(n));
+    return parts.join(' و');
+  }
+  function amountWords_(v) {
+    var n = Math.round(Number(v) || 0);
+    return 'فقط ' + numWords_(n) + ' جنيهًا مصريًا لا غير';
+  }
+  function dmy_(d) {
+    if (!d) return '—';
+    var x = new Date(d); if (isNaN(x.getTime())) return String(d);
+    var p = function (k) { return (k < 10 ? '0' : '') + k; };
+    return p(x.getDate()) + '-' + p(x.getMonth() + 1) + '-' + x.getFullYear();
+  }
+  function qrBox_() {
+    return '<div class="mz-qr"><div class="mz-qr__box"><svg viewBox="0 0 29 29" aria-hidden="true">'
+      + '<rect width="29" height="29" fill="#fff"/><g fill="#111827">'
+      + '<rect x="1" y="1" width="7" height="7"/><rect x="2.5" y="2.5" width="4" height="4" fill="#fff"/>'
+      + '<rect x="21" y="1" width="7" height="7"/><rect x="22.5" y="2.5" width="4" height="4" fill="#fff"/>'
+      + '<rect x="1" y="21" width="7" height="7"/><rect x="2.5" y="22.5" width="4" height="4" fill="#fff"/>'
+      + '<rect x="10" y="3" width="2" height="2"/><rect x="14" y="3" width="2" height="2"/><rect x="10" y="7" width="2" height="2"/>'
+      + '<rect x="14" y="8" width="2" height="2"/><rect x="12" y="11" width="2" height="2"/><rect x="3" y="11" width="2" height="2"/>'
+      + '<rect x="7" y="12" width="2" height="2"/><rect x="11" y="14" width="2" height="2"/><rect x="16" y="12" width="2" height="2"/>'
+      + '<rect x="19" y="11" width="2" height="2"/><rect x="23" y="12" width="2" height="2"/><rect x="26" y="11" width="2" height="2"/>'
+      + '<rect x="12" y="18" width="2" height="2"/><rect x="16" y="18" width="2" height="2"/><rect x="20" y="17" width="2" height="2"/>'
+      + '<rect x="24" y="18" width="2" height="2"/><rect x="11" y="22" width="2" height="2"/><rect x="15" y="23" width="2" height="2"/>'
+      + '<rect x="19" y="22" width="2" height="2"/><rect x="23" y="23" width="2" height="2"/><rect x="26" y="21" width="2" height="2"/>'
+      + '</g></svg></div><span>كود الفاتورة الإلكترونية<br>يظهر هنا بعد الربط</span></div>';
+  }
+  function printDocHTML(kind, id) {
+    var S = S_;
+    var src = kind === 'purchase' ? (S.purchases || []) : kind === 'quotation' ? (S.quotes || [])
+      : kind === 'order' ? (S.orders || []) : kind === 'delivery' ? (S.deliveries || []) : (S.invoices || []);
+    var r = null;
+    (src || []).forEach(function (x) { if (!r && String(x.id) === String(id)) r = x; });
+    if (!r) (S.invoices || []).forEach(function (x) { if (!r && String(x.id) === String(id)) r = x; });
+    r = r || {};
+    var items = Array.isArray(r.items) ? r.items : [];
+    var sub = items.reduce(function (a, it) { return a + (Number(it.q || 0) * Number(it.r || 0)); }, 0);
+    var disc = Number(r.discount || 0);
+    var net = Math.max(0, sub - disc);
+    var vat = Math.round(net * 0.14 * 100) / 100;
+    var tot = net + vat;
+    var paid = Number(r.paid || (r.status === 'paid' ? tot : 0));
+    var remain = Math.max(0, tot - paid);
+    var title = DOC_TITLES[kind] || DOC_TITLES.invoice;
+    var rows = items.length ? items.map(function (it, i) {
+      var line = Number(it.q || 0) * Number(it.r || 0);
+      return '<tr><td>' + (i + 1) + '</td><td>' + E.esc(it.code || ('IT-' + (1000 + i))) + '</td>'
+        + '<td class="r">' + E.esc(it.n || it.name || '') + '</td><td>' + int_(it.q || 0) + '</td>'
+        + '<td>' + E.esc(it.u || 'قطعة') + '</td><td>' + E.money(it.r || 0) + '</td><td>' + E.money(0) + '</td>'
+        + '<td>' + E.money(Math.round(line * 0.14 * 100) / 100) + '</td><td>' + E.money(line) + '</td></tr>';
+    }).join('') : '<tr><td colspan="9" class="mz-print-empty">لا توجد بنود على هذا المستند</td></tr>';
+
+    return '<div class="mz-print__sheet">'
+      + '<header class="mz-print__head"><div class="co">'
+      + '<div class="co__logo">E</div>'
+      + '<div class="co__info"><b>Elsharkawy</b><span>٢٧ شارع الجلاء، القاهرة، مصر</span>'
+      + '<span>هاتف: 0100 129 8259 · elsharkawy@example.com</span>'
+      + '<span>رقم التسجيل الضريبي: 558-241-903</span></div></div>'
+      + '<div class="doc"><h1>' + title + '</h1>'
+      + '<div class="doc__row"><span>الرقم</span><b>' + E.esc(r.no || '—') + '</b></div>'
+      + '<div class="doc__row"><span>تاريخ الإصدار</span><b>' + dmy_(r.date) + '</b></div>'
+      + '<div class="doc__row"><span>تاريخ الاستحقاق</span><b>' + dmy_(r.due) + '</b></div></div></header>'
+      + '<section class="mz-print__party"><h2>بيانات العميل</h2>'
+      + '<div><b>' + E.esc(r.customer || 'عميل نقدي') + '</b>'
+      + '<span>' + E.esc(r.address || 'القاهرة، مصر') + '</span>'
+      + '<span>هاتف: ' + E.esc(r.phone || '—') + '</span>'
+      + '<span>الرقم الضريبي: ' + E.esc(r.taxNo || '—') + '</span></div></section>'
+      + '<table class="mz-print__items"><thead><tr>'
+      + '<th>م</th><th>كود الصنف</th><th>الوصف</th><th>الكمية</th><th>الوحدة</th>'
+      + '<th>سعر الوحدة</th><th>الخصم</th><th>الضريبة</th><th>الإجمالي</th></tr></thead>'
+      + '<tbody>' + rows + '</tbody></table>'
+      + '<section class="mz-print__bottom"><div class="totals">'
+      + '<div class="tr"><span>الإجمالي قبل الضريبة</span><b>' + E.money(sub) + '</b></div>'
+      + '<div class="tr"><span>الخصم</span><b>' + E.money(disc) + '</b></div>'
+      + '<div class="tr"><span>ضريبة القيمة المضافة (١٤٪)</span><b>' + E.money(vat) + '</b></div>'
+      + '<div class="tr tr--due"><span>الإجمالي المستحق</span><b>' + E.money(tot) + '</b></div>'
+      + '<div class="tr"><span>المدفوع</span><b>' + E.money(paid) + '</b></div>'
+      + '<div class="tr"><span>المتبقي</span><b>' + E.money(remain) + '</b></div></div>'
+      + qrBox_() + '</section>'
+      + '<div class="mz-print__words">' + amountWords_(tot) + '</div>'
+      + '<footer class="mz-print__foot"><div class="notes"><b>ملاحظات وشروط الدفع</b>'
+      + '<span>' + E.esc(r.notesText || 'السداد خلال ٣٠ يومًا من تاريخ الإصدار. البضاعة المباعة لا تُرد بعد ١٤ يومًا.') + '</span></div>'
+      + '<div class="meta"><span>صفحة ١ من ١</span><span>تاريخ الطباعة: ' + dmy_(new Date()) + '</span></div></footer>'
+      + '</div>';
+  }
+  E.printDoc = function (kind, id, preview) {
+    var host = document.getElementById('mzPrint');
+    if (!host) { host = document.createElement('div'); host.id = 'mzPrint'; document.body.appendChild(host); }
+    host.className = 'mz-print';
+    host.innerHTML = printDocHTML(kind, id);
+    if (preview) { document.body.classList.add('mz-printpreview'); return 'preview'; }
+    document.body.classList.add('mz-printing');
+    setTimeout(function () {
+      try { window.print(); } catch (e) {}
+      document.body.classList.remove('mz-printing');
+    }, 60);
+  };
+  E.printPreview = function (kind, id) { E.printDoc(kind, id, true); };
+  E.printClose = function () {
+    document.body.classList.remove('mz-printpreview');
+    var h = document.getElementById('mzPrint'); if (h) h.innerHTML = '';
+  };
+  E.printInvoice = function () { E.printDoc('invoice', (F && F.id) || null); };
+
 
   /* ---------------- customers list ---------------- */
   E.listCustomers = function () {
