@@ -801,7 +801,7 @@
       + '</g></svg></div><span>كود الفاتورة الإلكترونية<br>يظهر هنا بعد الربط</span></div>';
   }
   function printDocHTML(kind, id) {
-    var S = S_;
+    var S = E.store || {};
     var src = kind === 'purchase' ? (S.purchases || []) : kind === 'quotation' ? (S.quotes || [])
       : kind === 'order' ? (S.orders || []) : kind === 'delivery' ? (S.deliveries || []) : (S.invoices || []);
     var r = null;
