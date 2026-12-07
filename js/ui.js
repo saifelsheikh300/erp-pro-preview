@@ -63,7 +63,7 @@
     // ===== شريط الفلاتر =====
     + '.ex-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border:1px solid var(--ex-border);border-radius:10px;background:var(--ex-panel);margin-bottom:12px;width:100%;box-sizing:border-box;justify-content:flex-start;}.ex-bar input::placeholder{color:var(--ex-muted);opacity:1;}.erp-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--ex-border);border-radius:10px;background:var(--ex-panel);margin-bottom:12px;}.erp-toolbar .field{margin:0;}.erp-toolbar .field label{font-size:12px;color:var(--ex-muted);}.erp-toolbar select{padding:7px 10px;border-radius:8px;border:1px solid var(--ex-borderStrong);background:var(--ex-inputBg);color:inherit;font-family:inherit;font-size:13px;}.erp-toolbar .hint{font-size:12px;color:var(--ex-muted);}'
     + '.ex-bar input[type=text],.ex-bar select,.ex-bar input[type=number]{padding:7px 10px;border-radius:8px;border:1px solid var(--ex-borderStrong);background:var(--ex-inputBg);color:inherit;font-family:inherit;font-size:13px;}'
-    + '.ex-bar .ex-lbl{font-size:12px;color:var(--ex-muted);margin-inline-end:2px;}'
+    + '.ex-bar .ex-lbl{font-size:12px;color:var(--ex-muted);margin-inline-end:2px;}.ex-bar select,.erp-toolbar select{display:inline-block!important;width:auto!important;min-width:170px;height:34px;visibility:visible!important;}'
     + '.ex-bar .cs-wrap{max-width:230px;min-width:170px;flex:0 0 auto;}'
     + '.ex-grid .cs-wrap{width:100%;}'
     + '.ex-bar input[type=text]{min-width:200px;}'
