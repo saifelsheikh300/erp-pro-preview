@@ -466,6 +466,18 @@
     if (a && !a.classList.contains('mz-main')) a.classList.add('mz-main');
     topbar();
     render();
+    setTimeout(function () {
+      try {
+        if (!E.dashboard) return;
+        if (document.querySelector('.mz-dash')) return;
+        var t = (document.getElementById('pageTitle') || {}).textContent || '';
+        if (/سطح المكتب|Desktop|الرئيسية/.test(t) || !document.querySelector('#app .e15-page')) {
+          active = 'desktop'; crumbs = { g: 'لوحة التحكم', n: 'لوحة التحكم' };
+          LS.set('mz_active', 'desktop'); LS.set('mz_crumb', crumbs);
+          E.dashboard();
+        }
+      } catch (e) {}
+    }, 600);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
