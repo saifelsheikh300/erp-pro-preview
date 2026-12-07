@@ -515,12 +515,12 @@
 
   E.mzInvLoad = function () {
     MZ_INV.loading = true; MZ_INV.err = '';
-    var api = window.api;
-    if (!api || !api.listInvoices) {
+    var A = (typeof api !== 'undefined' && api) ? api : window.api;
+    if (!A || !A.listInvoices) {
       MZ_INV.loading = false; MZ_INV.err = 'طبقة البيانات مش محمّلة';
       E.mzInvPaint(); return;
     }
-    api.listInvoices({}).then(function (rows) {
+    A.listInvoices({}).then(function (rows) {
       MZ_INV.rows = (rows || []).map(function (r) {
         return {
           id: r.invoiceId, no: r.invoiceNumber || '', customer: r.customerName || '—',
