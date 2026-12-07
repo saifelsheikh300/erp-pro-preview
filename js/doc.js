@@ -19,14 +19,66 @@
      القيم دي مقروءة من الدوال والشاشات الموجودة (rpc_* بترجّع status كنص).
      مبدئية لحد ما يوصل جدول الحالات الرسمي من الداتابيز، وبعدها تتحدّث من مكان واحد هنا. */
   DOC.STATUS = {
-    order: {
-      pending: ['في الانتظار', 'draft'], confirmed: ['مؤكد', 'ok'], shipped: ['تم الشحن', 'info'],
-      delivered: ['تم التسليم', 'ok'], closed: ['مقفول', 'draft'], cancelled: ['ملغي', 'warn']
-    },
-    invoice: { draft: ['مسودة', 'draft'], posted: ['مرحّلة', 'ok'], voided: ['ملغية', 'warn'] },
+    // sales / invoices / purchase_orders — doc_status (القيد بيسمح بـ6، المكتوب فعلاً posted/voided)
+    doc: { draft: ['مسودة', 'draft'], sent: ['مُرسل', 'info'], accepted: ['مقبول', 'ok'],
+           cancelled: ['ملغي', 'warn'], posted: ['مرحّل', 'ok'], voided: ['ملغي (إلغاء)', 'warn'] },
+    // sales_orders.status
+    order: { 'محجوز': ['محجوز', 'draft'], 'مفوتر': ['مفوتر', 'ok'], 'ملغي': ['ملغي', 'warn'] },
+    // delivery_notes.status
+    delivery: { 'جاهز': ['جاهز', 'draft'], 'تم التسليم': ['تم التسليم', 'ok'], 'ملغي': ['ملغي', 'warn'] },
+    // quotations.status
+    quotation: { draft: ['مسودة', 'draft'], sent: ['مُرسل', 'info'], accepted: ['مقبول', 'ok'],
+                 rejected: ['مرفوض', 'warn'], expired: ['منتهي', 'warn'], converted: ['تحوّل لأوردر', 'ok'],
+                 cancelled: ['ملغي', 'warn'] },
+    // purchase_requests.status
+    request: { 'بانتظار الاعتماد': ['بانتظار الاعتماد', 'draft'], 'معتمد': ['معتمد', 'ok'], 'مرفوض': ['مرفوض', 'warn'] },
+    // stocktake_sessions.status
+    stocktake: { open: ['مفتوح', 'draft'], posted: ['مرحّل', 'ok'] },
+    // invoices.status — حالة السداد (منفصلة عن doc_status)
+    payment: { 'مفتوحة': ['مفتوحة', 'draft'], 'مدفوعة بالكامل': ['مدفوعة بالكامل', 'ok'],
+               'مدفوعة جزئيًا': ['مدفوعة جزئيًا', 'info'], 'متأخرة': ['متأخرة', 'warn'],
+               'تم التحصيل COD': ['تم التحصيل COD', 'ok'] },
     customer: { new: ['جديد', 'draft'], saved: ['محفوظ', 'ok'], over: ['فوق حد الائتمان', 'warn'] },
     sale: { 'مكتملة': ['مكتملة', 'ok'], 'مرتجع جزئي': ['مرتجع جزئي', 'warn'], 'مرتجع كلي': ['مرتجع كلي', 'warn'] }
   };
+
+  /* الانتقالات المسموحة، وكل زرار مربوط بدالة موجودة فعلاً في القاعدة.
+     لو الدالة مش موجودة الزرار يظهر معطّل بسبب مكتوب — مش مخفي ولا وهمي. */
+  DOC.TRANSITIONS = {
+    doc: {
+      void: { label: '🚫 إلغاء المستند', rpc: 'rpc_void_document', args: function (o) { return { p_doc_type: o.docType, p_doc_id: o.id }; },
+              from: ['posted', 'draft', 'sent', 'accepted', 'cancelled'],
+              blocked: 'مرفوض لو فيه دفعات أو تحصيل أكبر من صفر — لازم تلغي الدفعات الأول.' }
+    },
+    order: {
+      convert: { label: '🧾 تحويل لفاتورة', rpc: 'rpc_sales_order_convert', args: function (o) { return { p_order_id: o.id }; }, from: ['محجوز'] },
+      cancel: { label: '🚫 إلغاء الأوردر', rpc: 'rpc_sales_order_cancel', args: function (o) { return { p_order_id: o.id }; }, from: ['محجوز'],
+                blocked: 'مرفوض لو الأوردر مفوتر (استخدم مرتجع) أو فيه كمية متسلّمة.' }
+    },
+    delivery: {
+      deliver: { label: '📦 تم التسليم', rpc: 'rpc_delivery_note_deliver', args: function (o) { return { p_note_id: o.id }; }, from: ['جاهز'] }
+    },
+    quotation: {
+      send: { label: '📤 إرسال', rpc: 'rpc_set_quotation_status', args: function (o) { return { p_quotation_id: o.id, p_status: 'sent' }; }, from: ['draft'] },
+      accept: { label: '✅ قبول', rpc: 'rpc_set_quotation_status', args: function (o) { return { p_quotation_id: o.id, p_status: 'accepted' }; }, from: ['sent'] },
+      reject: { label: '❌ رفض', rpc: 'rpc_set_quotation_status', args: function (o) { return { p_quotation_id: o.id, p_status: 'rejected' }; }, from: ['sent'] },
+      convert: { label: '🧾 تحويل لأوردر', rpc: 'rpc_convert_quotation', args: function (o) { return { p_quotation_id: o.id }; }, from: ['accepted'] }
+    },
+    request: {}, stocktake: {}, customer: {}, sale: {}
+  };
+
+  /* أزرار شريط الإجراءات حسب حالة المستند. التنفيذ الحقيقي (الكتابة) مقفول لحد موافقة سيف. */
+  DOC.actions_ = function (kind, status, doc) {
+    var out = [];
+    var map = DOC.TRANSITIONS[kind] || {};
+    Object.keys(map).forEach(function (k) {
+      var a = map[k];
+      if (a.from.indexOf(status) < 0) return;
+      out.push({ label: a.label, disabled: true, title: (a.blocked ? a.blocked + ' ' : '') + 'الكتابة على لايف مقفولة لحد موافقة سيف' });
+    });
+    return out;
+  };
+
   DOC.pill = function (kind, key) {
     var m = (DOC.STATUS[kind] || {})[key];
     if (!m) return '<span class="ex-pill draft">' + esc_(key || '—') + '</span>';
@@ -198,10 +250,9 @@
         },
         { id: 'docCuLinked', html: '<div id="docCuLinkedBox">' + DOC.empty_('⏳', 'جاري تحميل المستندات المرتبطة...') + '</div>' }
       ])
-      + DOC.foot_([
-        { label: '✏️ تعديل', primary: true, disabled: true, title: 'الكتابة على لايف مقفولة لحد موافقة سيف' },
-        { label: 'إلغاء', onclick: 'DOC.back_()' }
-      ])
+      + DOC.foot_([{ label: '✏️ تعديل', primary: true, disabled: true, title: 'الكتابة على لايف مقفولة لحد موافقة سيف' }]
+        .concat(DOC.actions_('customer', 'saved', { id: c.id }))
+        .concat([{ label: 'إلغاء', onclick: 'DOC.back_()' }]))
       + '</div>'
       + DOC.side_('معلومات', DOC.kv_([
         ['عدد الفواتير', String(c.invoicesCount || 0)],
