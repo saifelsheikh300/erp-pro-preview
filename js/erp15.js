@@ -809,10 +809,194 @@
   };
 
 
+
+  /* ---------------- label printing (sizes + barcode) ---------------- */
+  E.LABEL_PRESETS = {
+    '50x30': { label: '50 × 30 مم', w: 50, h: 30, cols: 3 },
+    '40x25': { label: '40 × 25 مم', w: 40, h: 25, cols: 4 },
+    '38x25': { label: '38 × 25 مم', w: 38, h: 25, cols: 4 },
+    '60x40': { label: '60 × 40 مم', w: 60, h: 40, cols: 3 },
+    'a4grid': { label: 'شبكة على ورقة A4', w: 50, h: 30, cols: 4 }
+  };
+  var MZ_LBL = { size: '50x30', w: 50, h: 30, cols: 3, copies: 1, showCompany: true, showPrice: true, loaded: false };
+
+  function lblNum_(v, d) { var n = Number(v); return isFinite(n) && n > 0 ? n : d; }
+
+  E.labelCfgLoad = function () {
+    var sb = mzSb_();
+    if (!sb) return;
+    sb.from('settings').select('key,value').in('key', ['label_size', 'label_w', 'label_h', 'label_cols', 'label_copies', 'label_show_company', 'label_show_price']).then(function (res) {
+      var st = {};
+      ((res.data) || []).forEach(function (r) { st[r.key] = r.value; });
+      if (st.label_size) MZ_LBL.size = st.label_size;
+      var p = E.LABEL_PRESETS[MZ_LBL.size] || E.LABEL_PRESETS['50x30'];
+      MZ_LBL.w = lblNum_(st.label_w, p.w);
+      MZ_LBL.h = lblNum_(st.label_h, p.h);
+      MZ_LBL.cols = lblNum_(st.label_cols, p.cols);
+      MZ_LBL.copies = lblNum_(st.label_copies, 1);
+      MZ_LBL.showCompany = st.label_show_company !== 'false';
+      MZ_LBL.showPrice = st.label_show_price !== 'false';
+      MZ_LBL.loaded = true;
+    }, function () {});
+  };
+
+  function ean13_(v) {
+    var s = String(v || '').replace(/\D/g, '');
+    if (s.length === 12) {
+      var sum = 0;
+      for (var i = 0; i < 12; i++) sum += Number(s[i]) * (i % 2 ? 3 : 1);
+      var chk = (10 - (sum % 10)) % 10;
+      s = s + chk;
+    }
+    return s.length === 13 ? s : '';
+  }
+
+  function barcodeSVG_(value, height, scale) {
+    var val = String(value || '').trim();
+    if (!val) return '';
+    var fmt = 'CODE128';
+    var digits = ean13_(val);
+    if (digits && digits === val.replace(/\D/g, '') && val.length <= 13) fmt = 'EAN13';
+    var id = 'bc' + Math.random().toString(36).slice(2, 8);
+    var svg = '<svg id="' + id + '" class="mz-bc" data-val="' + E.esc(val) + '" data-fmt="' + fmt + '" data-h="' + (height || 34) + '"></svg>';
+    setTimeout(function () {
+      var el = document.getElementById(id);
+      if (!el || !window.JsBarcode) return;
+      try {
+        window.JsBarcode(el, val, { format: fmt, width: scale || 1.4, height: height || 34, displayValue: true,
+          fontSize: 9, margin: 0, textMargin: 1, font: 'monospace' });
+      } catch (e) {
+        try { window.JsBarcode(el, val, { format: 'CODE128', width: 1.2, height: height || 30, displayValue: true, fontSize: 9, margin: 0 }); } catch (e2) {}
+      }
+    }, 30);
+    return svg;
+  }
+
+  E.labelHTML_ = function (it, cfg) {
+    cfg = cfg || MZ_LBL;
+    var nm = E.companyName();
+    return '<div class="mz-lbl" style="width:' + cfg.w + 'mm;height:' + cfg.h + 'mm">'
+      + (cfg.showCompany && nm ? '<div class="mz-lbl__co">' + E.esc(nm) + '</div>' : '')
+      + '<div class="mz-lbl__name">' + E.esc(it.name || '') + '</div>'
+      + '<div class="mz-lbl__code">' + E.esc(it.code || '') + '</div>'
+      + '<div class="mz-lbl__bc">' + barcodeSVG_(it.barcode || it.code || '', Math.max(18, Math.round(cfg.h * 0.9)), cfg.w > 45 ? 1.5 : 1.2) + '</div>'
+      + (cfg.showPrice && Number(it.price) > 0 ? '<div class="mz-lbl__price">' + E.money(it.price) + '</div>' : '')
+      + '</div>';
+  };
+
+  E.printLabel = function (items, opts) {
+    items = Array.isArray(items) ? items : (items ? [items] : []);
+    if (!items.length) { alert('مفيش أصناف للطباعة'); return; }
+    var cfg = { size: MZ_LBL.size, w: MZ_LBL.w, h: MZ_LBL.h, cols: MZ_LBL.cols, copies: MZ_LBL.copies,
+      showCompany: MZ_LBL.showCompany, showPrice: MZ_LBL.showPrice };
+    if (opts && opts.copies) cfg.copies = opts.copies;
+    var all = [];
+    items.forEach(function (it) { for (var i = 0; i < cfg.copies; i++) all.push(it); });
+    var host = document.getElementById('mzPrint');
+    if (!host) { host = document.createElement('div'); host.id = 'mzPrint'; document.body.appendChild(host); }
+    var isGrid = cfg.size === 'a4grid';
+    var pageCss = isGrid ? 'A4 portrait' : (cfg.w + 'mm ' + cfg.h + 'mm');
+    var margin = isGrid ? '8mm' : '1mm';
+    var st = document.getElementById('mzLabelStyle');
+    if (!st) { st = document.createElement('style'); st.id = 'mzLabelStyle'; document.head.appendChild(st); }
+    st.textContent = '@page{size:' + pageCss + '; margin:' + margin + ';}';
+    host.className = 'mz-print mz-print--label' + (isGrid ? ' mz-print--grid' : '');
+    host.innerHTML = '<div class="mz-print__bar"><div class="bar-sizes"><span class="bar-note">ليبل '
+      + cfg.w + '×' + cfg.h + ' مم · ' + cfg.copies + ' نسخة' + (isGrid ? ' · شبكة A4' : '') + '</span></div>'
+      + '<div class="bar-acts"><button class="bar-go" onclick="ERP15.printNow()">طباعة</button>'
+      + '<button class="bar-x" onclick="ERP15.printClose()">إغلاق</button></div></div>'
+      + '<div class="mz-lblsheet" style="grid-template-columns:repeat(' + (isGrid ? cfg.cols : 1) + ',' + cfg.w + 'mm)">'
+      + all.map(function (it) { return E.labelHTML_(it, cfg); }).join('')
+      + '</div>';
+    document.body.classList.add('mz-printpreview');
+    E.printNow();
+  };
+
+  E.mzLabelFromRow = function (id) {
+    var r = null;
+    ((E.store && E.store.items) || []).forEach(function (x) { if (!r && String(x.id) === String(id)) r = x; });
+    if (!r) {
+      var sb = mzSb_();
+      if (sb) sb.from('product_variants').select('code,name_override,barcode,special_price,price_override,products(name)').eq('code', id).limit(1).then(function (res) {
+        var v = (res.data || [])[0];
+        if (!v) return;
+        E.printLabel({ name: v.name_override || (v.products && v.products.name) || v.code, code: v.code, barcode: v.barcode || v.code, price: Number(v.price_override || v.special_price || 0) });
+      });
+      return;
+    }
+    E.printLabel({ name: r.name || r.n || '', code: r.code || '', barcode: r.barcode || r.code, price: Number(r.price || r.salePrice || 0) });
+  };
+
   /* ---------------- new shell: settings — company info ---------------- */
   var MZ_SET = { id: null, form: null, saving: false, err: '', ok: '', loaded: false };
 
   function setField_(o, k, v) { o[k] = v; }
+
+
+  var MZ_PRINTSET = { loaded: false, size: 'a4', label: '50x30', w: 50, h: 30, cols: 3, copies: 1, co: true, price: true };
+
+  E.printSettingsLoad = function (tries) {
+    tries = tries || 0;
+    var sb = mzSb_();
+    if (!sb) { if (tries < 30) setTimeout(function () { E.printSettingsLoad(tries + 1); }, 400); return; }
+    sb.from('settings').select('key,value').in('key', ['print_size', 'label_size', 'label_w', 'label_h', 'label_cols', 'label_copies', 'label_show_company', 'label_show_price'])
+      .then(function (res) {
+        var st = {};
+        ((res.data) || []).forEach(function (r) { st[r.key] = r.value; });
+        if (!Object.keys(st).length && tries < 30) { setTimeout(function () { E.printSettingsLoad(tries + 1); }, 700); return; }
+        MZ_PRINTSET.size = st.print_size || 'a4';
+        MZ_PRINTSET.label = st.label_size || '50x30';
+        var p = E.LABEL_PRESETS[MZ_PRINTSET.label] || E.LABEL_PRESETS['50x30'];
+        MZ_PRINTSET.w = lblNum_(st.label_w, p.w);
+        MZ_PRINTSET.h = lblNum_(st.label_h, p.h);
+        MZ_PRINTSET.cols = lblNum_(st.label_cols, p.cols);
+        MZ_PRINTSET.copies = lblNum_(st.label_copies, 1);
+        MZ_PRINTSET.co = st.label_show_company !== 'false';
+        MZ_PRINTSET.price = st.label_show_price !== 'false';
+        MZ_PRINTSET.loaded = true;
+        E.printSettingsPaint();
+      }, function () { if (tries < 30) setTimeout(function () { E.printSettingsLoad(tries + 1); }, 700); });
+  };
+
+  E.printSettingsPaint = function () {
+    var box = document.getElementById('mzPrintBox');
+    if (!box) return;
+    var sizeOpts = Object.keys(E.PRINT_SIZES).map(function (k) {
+      return '<option value="' + k + '"' + (MZ_PRINTSET.size === k ? ' selected' : '') + '>' + E.PRINT_SIZES[k].label + '</option>';
+    }).join('');
+    var lblOpts = Object.keys(E.LABEL_PRESETS).map(function (k) {
+      return '<option value="' + k + '"' + (MZ_PRINTSET.label === k ? ' selected' : '') + '>' + E.LABEL_PRESETS[k].label + '</option>';
+    }).join('');
+    box.innerHTML = '<h2 class="mz-section-title">الطباعة</h2>'
+      + '<div class="mz-grid4">'
+      + '<div class="mz-field"><label>مقاس الفاتورة الافتراضي</label><select onchange="ERP15.printSet(\'size\',this.value)">' + sizeOpts + '</select></div>'
+      + '<div class="mz-field"><label>مقاس الليبل</label><select onchange="ERP15.printSet(\'label\',this.value)">' + lblOpts + '</select></div>'
+      + '<div class="mz-field"><label>عرض الليبل (مم)</label><input type="number" min="10" max="210" value="' + MZ_PRINTSET.w + '" oninput="ERP15.printSet(\'w\',this.value)"></div>'
+      + '<div class="mz-field"><label>ارتفاع الليبل (مم)</label><input type="number" min="10" max="297" value="' + MZ_PRINTSET.h + '" oninput="ERP15.printSet(\'h\',this.value)"></div>'
+      + '<div class="mz-field"><label>عدد الأعمدة في الورقة</label><input type="number" min="1" max="10" value="' + MZ_PRINTSET.cols + '" oninput="ERP15.printSet(\'cols\',this.value)"></div>'
+      + '<div class="mz-field"><label>عدد النسخ لكل صنف</label><input type="number" min="1" max="50" value="' + MZ_PRINTSET.copies + '" oninput="ERP15.printSet(\'copies\',this.value)"></div>'
+      + '</div>'
+      + '<div class="mz-checkrow">'
+      + '<label class="mz-check"><input type="checkbox"' + (MZ_PRINTSET.co ? ' checked' : '') + ' onchange="ERP15.printSet(\'co\',this.checked)"> اسم الشركة على الليبل</label>'
+      + '<label class="mz-check"><input type="checkbox"' + (MZ_PRINTSET.price ? ' checked' : '') + ' onchange="ERP15.printSet(\'price\',this.checked)"> السعر على الليبل</label>'
+      + '</div>'
+      + '<p class="mz-note">كل مقاسات الطباعة هنا: مقاس الفاتورة الافتراضي، ومقاس الليبل وعرضه وارتفاعه وعدد الأعمدة والنسخ. الباركود EAN13 لو الكود ١٣ رقم صحيح، وغير كده CODE128.</p>';
+  };
+
+  E.printSet = function (k, v) {
+    if (k === 'size' || k === 'label') MZ_PRINTSET[k] = v;
+    else if (k === 'co' || k === 'price') MZ_PRINTSET[k] = !!v;
+    else MZ_PRINTSET[k] = lblNum_(v, MZ_PRINTSET[k]);
+    if (k === 'label') {
+      var p = E.LABEL_PRESETS[v];
+      if (p) { MZ_PRINTSET.w = p.w; MZ_PRINTSET.h = p.h; MZ_PRINTSET.cols = p.cols; }
+    }
+    E.printSettingsPaint();
+  };
+
+  function printSettingsHTML_() {
+    return '<div id="mzPrintBox"><p class="mz-loading">جاري تحميل إعدادات الطباعة…</p></div>';
+  }
 
   E.mzSettings = function (section) {
     var host = document.getElementById('app');
@@ -824,6 +1008,7 @@
       + '<section class="mz-form-section" id="mzCoBox"><p class="mz-loading">جاري التحميل…</p></section></div>';
     MZ_SET.loaded = false;
     E.mzSettingsLoad(0);
+    E.printSettingsLoad(0);
   };
 
   E.mzSettingsLoad = function (tries) {
@@ -900,6 +1085,7 @@
       + (f.stamp ? '<div class="mz-upload__prev"><img src="' + E.esc(f.stamp) + '" alt=""><button class="e15-ib" onclick="ERP15.mzClearUpload(\'stamp\')" title="إزالة">×</button></div>'
         : '<label class="mz-upload__empty">اضغط لرفع الختم<input type="file" accept="image/*" hidden onchange="ERP15.mzSetUpload(\'stamp\',this)"></label>')
       + '</div></div>'
+      + printSettingsHTML_()
       + (MZ_SET.err ? '<p class="mz-err">' + E.esc(MZ_SET.err) + '</p>' : '')
       + (MZ_SET.ok ? '<p class="mz-ok">' + E.esc(MZ_SET.ok) + '</p>' : '')
       + '<div class="mz-savebar"><button class="e15-btn primary" onclick="ERP15.mzSettingsSave()"' + (MZ_SET.saving ? ' disabled' : '') + '>حفظ معلومات الشركة</button>'
@@ -933,10 +1119,20 @@
         ['fiscal_year', String(f.fiscal_year || '').trim()],
         ['company_stamp', String(f.stamp || '')]
       ];
+      keys.push(['print_size', MZ_PRINTSET.size]);
+      keys.push(['label_size', MZ_PRINTSET.label]);
+      keys.push(['label_w', String(MZ_PRINTSET.w)]);
+      keys.push(['label_h', String(MZ_PRINTSET.h)]);
+      keys.push(['label_cols', String(MZ_PRINTSET.cols)]);
+      keys.push(['label_copies', String(MZ_PRINTSET.copies)]);
+      keys.push(['label_show_company', String(MZ_PRINTSET.co)]);
+      keys.push(['label_show_price', String(MZ_PRINTSET.price)]);
       return sb.from('settings').upsert(keys.map(function (k) { return { key: k[0], value: k[1] }; }), { onConflict: 'key' }).then(function (r2) {
         if (r2.error) throw r2.error;
-        MZ_SET.saving = false; MZ_SET.ok = 'اتحفظت معلومات الشركة';
+        MZ_SET.saving = false; MZ_SET.ok = 'اتحفظت معلومات الشركة وإعدادات الطباعة';
+        E.CO.printSize = MZ_PRINTSET.size;
         E.companyReload();
+        E.labelCfgLoad();
         E.mzSettingsPaint();
       });
     }).catch(function (e) {
