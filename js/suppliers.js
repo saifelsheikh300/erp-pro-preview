@@ -76,7 +76,7 @@
         '<td>' + pill_(s.dueStatus) + '</td>' +
         '<td class="num">' + money_(s.totalRemaining) + '</td>' +
         '<td style="white-space:nowrap;">' +
-          '<button class="ex-btn" style="padding:4px 8px;font-size:12px;" onclick="spOpenForm_(\'' + esc_(s.id) + '\')">تفاصيل</button>' +
+          '<button class="ex-btn" style="padding:4px 8px;font-size:12px;" onclick="spOpenForm_(\'' + esc_(s.id) + '\')">تعديل</button>' +
         '</td></tr>';
     });
     h += '</tbody>';
@@ -168,19 +168,18 @@
         '<button class="ex-tab" onclick="exTabs_(this,\'spPaneBal\')">الأرصدة</button>' +
       '</div>' +
       '<div id="spPaneMain" class="ex-pane active"><div class="ex-grid">' +
-        '<div class="field"><label>اسم المورد *</label><input type="text" id="spFName" value="' + esc_(s.name || '') + '"' + (isNew ? '' : ' disabled') + '></div>' +
-        '<div class="field"><label>رقم التواصل</label><input type="text" id="spFContact" value="' + esc_(s.contact || '') + '"' + (isNew ? '' : ' disabled') + '></div>' +
-        '<div class="field" style="grid-column:1/-1;"><label>ملاحظات</label><input type="text" id="spFNotes" value="' + esc_(s.notes || '') + '"' + (isNew ? '' : ' disabled') + '></div>' +
-      '</div>' + (isNew ? '' : '<div class="hint" style="margin-top:12px;">تعديل بيانات مورد موجود مش متاح في النسخة الحالية — البيانات للعرض بس.</div>') + '</div>' +
+        '<div class="field"><label>اسم المورد *</label><input type="text" id="spFName" value="' + esc_(s.name || '') + '"></div>' +
+        '<div class="field"><label>رقم التواصل</label><input type="text" id="spFContact" value="' + esc_(s.contact || '') + '"></div>' +
+      '</div></div>' +
       '<div id="spPaneBal" class="ex-pane"><div class="ex-kv">' +
         '<div class="k">حالة السداد</div><div>' + (isNew ? '—' : esc_(s.dueStatus || '—')) + '</div>' +
         '<div class="k">المتبقي عليه</div><div>' + (isNew ? '—' : money_(s.totalRemaining)) + '</div>' +
       '</div></div>' +
-      (isNew ? '<div class="ex-form-foot">' +
-        '<button class="ex-btn primary" onclick="spSave_()">✔ إضافة المورد</button>' +
+      '<div class="ex-form-foot">' +
+        '<button class="ex-btn primary" onclick="spSave_()">✔ حفظ</button>' +
         '<button class="ex-btn" onclick="spBack_()">إلغاء</button>' +
-        '<span class="sp">المورد الجديد بيظهر في شاشة أوردر الشراء فورًا</span>' +
-      '</div>' : '');
+        '<span class="sp">' + (isNew ? 'المورد الجديد بيظهر في شاشة أوردر الشراء فورًا' : 'الحفظ بيحدّث اسم المورد ورقم التواصل') + '</span>' +
+      '</div>';
   }
 
   window.spOpenForm_ = function (id) {
@@ -197,9 +196,16 @@
     var contact = (document.getElementById('spFContact').value || '').trim();
     if (!name) { toast_('اسم المورد مطلوب', 'error'); return; }
     try {
-      await api.addSupplier({ username: state.user.username }, { name: name, contact: contact });
+      if (form.id) {
+        var r = await supabaseClient.rpc('rpc_update_supplier', { p_id: form.id, p_name: name, p_contact: contact });
+        if (r.error) throw r.error;
+        toast_('اتحفظت بيانات المورد');
+      } else {
+        await api.addSupplier({ username: state.user.username }, { name: name, contact: contact });
+        toast_('اتضاف المورد');
+      }
       try { suppliersCache_ = null; } catch (e) {}
-      toast_('اتضاف المورد');
+      form.id = null; form.row = null;
       sp.loaded = false;
       await load_();
     } catch (e) { errToast_(e); }
