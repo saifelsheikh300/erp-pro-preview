@@ -33,7 +33,7 @@
   function S(n, sub) { return { n: n, sub: sub }; }
 
   var GROUPS = [
-    { n: 'لوحة التحكم', ic: IC.dash, kids: [I('desktop', 'لوحة التحكم')] },
+    { n: 'لوحة التحكم', ic: IC.dash, k: 'desktop', kids: [] },
     { n: 'المبيعات', ic: IC.sales, kids: [
       I('customers', 'العملاء'), I('quotations', 'عروض الأسعار'), I('orders', 'أوامر البيع'),
       I(null, 'إذونات التسليم'), I('invoices', 'فواتير المبيعات'), I(null, 'إشعارات دائنة'),
@@ -148,7 +148,7 @@
     var groups = GROUPS.map(function (g, i) {
       var isOpen = !!open[g.n];
       var kids = isOpen ? (g.kids || []).map(function (k) { return row(k, i, 0); }).join('') : '';
-      return '<div class="mz-grp' + (isOpen ? ' open' : '') + '" data-grp="' + i + '">'
+      return '<div class="mz-grp' + (isOpen ? ' open' : '') + (g.k && active === g.k ? ' on' : '') + '" data-grp="' + i + '">'
         + svg(g.ic) + '<span class="lab">' + g.n + '</span>'
         + (g.soon ? '<span class="mz-soonchip">قريباً</span>' : '')
         + ((g.kids && g.kids.length) ? '<span class="chev">' + svg(IC.chev) + '</span>' : '')
@@ -164,6 +164,7 @@
     side.querySelectorAll('.mz-grp').forEach(function (el) {
       el.addEventListener('click', function () {
         var g = GROUPS[+el.getAttribute('data-grp')];
+        if (g.k) { go(g.k, g.n, g.n); return; }
         if (!g.kids || !g.kids.length) { open[g.n] = !open[g.n]; LS.set('mz_open', open); go(null, g.n, g.n); return; }
         open[g.n] = !open[g.n]; LS.set('mz_open', open); render();
       });
