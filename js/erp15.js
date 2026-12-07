@@ -129,6 +129,61 @@
   var y = new Date().getFullYear();
   return MONTHS_AR.map(function (m, i) { return { l: m, v: by[y + '-' + i] || 0 }; });
  }
+ E.dashboard = function () {
+  var S = E.store;
+  var inv = (S.invoices || []);
+  var paid = inv.filter(function (r) { return r.status === 'paid'; });
+  var due = inv.filter(function (r) { return r.status !== 'paid' && r.status !== 'draft'; });
+  var sales = inv.filter(function (r) { return r.status !== 'draft'; }).reduce(function (s, r) { return s + E.total(r); }, 0);
+  var recv = due.reduce(function (s, r) { return s + E.total(r); }, 0);
+  var openOrders = (S.orders || []).filter(function (o) { return !/مسلم|مكتمل|delivered/i.test(String(o.status || '')); }).length;
+  var lowStock = (S.stockBalance || []).filter(function (r) { return Number(r.qty || r.q || 0) <= Number(r.min || r.reorder || 0) && Number(r.min || r.reorder || 0) > 0; }).length;
+  var cash = (S.treasury || []).reduce(function (s, t) { return s + Number(t.balance || t.bal || 0); }, 0);
+  var h = new Date().getHours();
+  var greet = h < 12 ? 'صباح الخير' : h < 17 ? 'مساء الخير' : 'مساء الخير';
+  function kpi(ic, cls, label, val, note) {
+   return '<div class="mz-kpi"><div class="ic ' + cls + '">' + ic + '</div><div class="tx">'
+    + '<span class="lb">' + label + '</span><b>' + val + '</b><span class="nt">' + note + '</span></div></div>';
+  }
+  var kpis = '<div class="mz-kpis">'
+   + kpi(I.doc, 'v', 'إجمالي المبيعات', E.money(sales), inv.length + ' فاتورة')
+   + kpi(I.heart, 'g', 'المبالغ المستحقة', E.money(recv), due.length + ' فاتورة غير مسددة')
+   + kpi(I.comment, 'a', 'أوامر بيع مفتوحة', String(openOrders), 'بانتظار التسليم')
+   + kpi(I.download, 'b', 'أصناف تحت حد الطلب', String(lowStock), 'محتاجة إعادة طلب')
+   + '</div>';
+  var quick = '<div class="mz-quick">'
+   + '<button class="mz-qbtn" onclick="ERP15.newInvoice()">' + I.plus + 'فاتورة مبيعات</button>'
+   + '<button class="mz-qbtn" onclick="navigate(\'quotations\')">' + I.doc + 'عرض سعر</button>'
+   + '<button class="mz-qbtn" onclick="navigate(\'journal\')">' + I.doc + 'قيد يومي</button>'
+   + '<button class="mz-qbtn" onclick="navigate(\'pos\')">' + I.doc + 'شاشة البيع</button>'
+   + '</div>';
+  var recent = inv.slice(0, 6).map(function (r) {
+   return '<tr class="e15-row" onclick="ERP15.openInvoice(\'' + r.id + '\')">'
+    + '<td>' + E.esc(r.no) + '</td><td>' + E.esc(r.customer) + '</td>'
+    + '<td>' + E.fmtDate(r.date) + '</td><td class="num">' + E.money(E.total(r)) + '</td>'
+    + '<td>' + E.chip(r.status) + '</td></tr>';
+  }).join('');
+  var list = '<div class="mz-card mz-dash-table"><div class="hd"><b>أحدث الفواتير</b>'
+   + '<span class="lnk" onclick="navigate(\'invoices\')">عرض الكل</span></div>'
+   + '<table class="e15-tbl"><thead><tr><th>رقم الفاتورة</th><th>العميل</th><th>التاريخ</th><th>الإجمالي</th><th>الحالة</th></tr></thead>'
+   + '<tbody>' + (recent || '<tr><td colspan="5" class="mz-empty-cell">لا توجد فواتير بعد</td></tr>') + '</tbody></table></div>';
+  var chart = '<div class="mz-card mz-dash-chart"><div class="hd"><b>المبيعات الشهرية</b>'
+   + '<span class="lnk" onclick="navigate(\'salesanalytics\')">التحليل الكامل</span></div>'
+   + '<div id="mzBars" class="mz-bars"></div></div>';
+  var cashCard = '<div class="mz-card mz-dash-cash"><div class="hd"><b>السيولة</b>'
+   + '<span class="lnk" onclick="navigate(\'treasury\')">الخزائن</span></div>'
+   + '<div class="big">' + E.money(cash) + '</div><div class="sub">إجمالي أرصدة الخزائن والبنوك</div>'
+   + '<div class="row"><span>فواتير مسددة</span><b>' + paid.length + '</b></div>'
+   + '<div class="row"><span>فواتير مستحقة</span><b>' + due.length + '</b></div></div>';
+  document.getElementById('app').innerHTML = '<div class="e15-page mz-dash">'
+   + '<div class="mz-dash-head"><div><h1>' + greet + '، سيف</h1>'
+   + '<p>ده ملخص شغل النهاردة — ' + E.fmtDate(new Date()) + '</p></div>' + DEMO_TAG + '</div>'
+   + kpis + quick
+   + '<div class="mz-dash-grid">' + chart + cashCard + '</div>'
+   + list + '</div>';
+  var el = document.getElementById('mzBars');
+  if (el) { try { E.bars(el, monthly_(inv), { height: 200 }); } catch (e) {} }
+ };
  var DEMO_TAG = '<span class="e15-demo-tag">وضع تجريبي — البيانات محلية</span>';
  function ic_(n) { return I[n] || ''; }
  function head_(o) {
