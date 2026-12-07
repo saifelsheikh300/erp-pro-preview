@@ -184,7 +184,17 @@
   var el = document.getElementById('mzBars');
   if (el) {
    try {
-    var now = new Date(), series = [];
+    var now = new Date();
+    var dated = inv.filter(function (r) { return r.status !== 'draft' && r.date && !isNaN(new Date(r.date).getTime()); });
+    if (dated.length) {
+     var latest = dated.map(function (r) { var d = new Date(r.date); return new Date(d.getFullYear(), d.getMonth(), 1); })
+      .sort(function (a, b) { return b - a; })[0];
+     if (latest > now) now = latest;
+     else if (latest.getFullYear() !== now.getFullYear() || latest.getMonth() !== now.getMonth()) {
+      now = (new Date(now.getFullYear(), now.getMonth(), 1) - latest < 0) ? latest : latest;
+     }
+    }
+    var series = [];
     for (var i = 5; i >= 0; i--) {
      var d0 = new Date(now.getFullYear(), now.getMonth() - i, 1);
      var v = inv.filter(function (r) {
