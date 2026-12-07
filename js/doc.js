@@ -558,7 +558,9 @@
   window.renderCustomersPage = renderCustomers_;
   window.renderQuotationsPage = renderQuotations_;
   window.cuOpenForm_ = function (id) { DOC.go_('/customers/' + id); };
-  window.addEventListener('hashchange', function () { try { DOC.render_(); } catch (e) {} });
+  function docRouteTick_() { setTimeout(function () { try { DOC.render_(); } catch (e) {} }, 80); }
+  window.addEventListener('hashchange', docRouteTick_);
+  window.addEventListener('load', function () { if (/^#\/(customers|quotations)/.test(location.hash || '')) docRouteTick_(); });
 
   /* CSS القالب */
   var st = document.createElement('style');
