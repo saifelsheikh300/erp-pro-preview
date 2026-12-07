@@ -201,6 +201,7 @@
         + '<td class="num">' + (lim > 0 ? money_(lim) : 'بدون حد') + '</td>'
         + '<td>' + DOC.pill('customer', over ? 'over' : 'saved') + '</td></tr>';
     });
+    if (!items.length) h += '<tr><td colspan="9" style="height:44px;color:var(--ex-muted);font-size:12.5px;">مفيش بنود على العرض ده — الإضافة مقفولة لحد موافقة سيف.</td></tr>';
     h += '</tbody><tfoot><tr><td colspan="3">الإجمالي · ' + rows.length + ' عميل</td>'
       + '<td class="num">' + money_(sumBal) + '</td><td colspan="3"></td></tr></tfoot></table>'
       + DOC.pager_(1, rows.length, rows.length);
@@ -256,193 +257,22 @@
           + '<button class="ex-btn primary" disabled title="الكتابة على لايف مقفولة">✏️ تعديل</button>'
       })
       + '<div class="doc-wrap"><div class="doc-main">'
-      + DOC.tabs_([
-        { id: 'docCuMain', label: 'البيانات الأساسية' },
-        { id: 'docCuCredit', label: 'الائتمان' },
-        { id: 'docCuLinked', label: 'المستندات المرتبطة' }
-      ])
-      + DOC.panes_([
-        {
-          id: 'docCuMain', html: DOC.section_('بيانات العميل', '<div class="erp-grid">'
-            + '<div class="erp-field"><label>اسم العميل</label><input type="text" id="cuFName" value="' + esc_(c.name || '') + '" disabled></div>'
-            + '<div class="erp-field"><label>التليفون</label><input type="text" id="cuFPhone" value="' + esc_(c.phone || '') + '" disabled></div>'
-            + '<div class="erp-field"><label>العنوان</label><input type="text" id="cuFAddress" value="' + esc_(c.address || '') + '" disabled></div>'
-            + '</div>')
-        },
-        {
-          id: 'docCuCredit', html: DOC.section_('الائتمان', '<div class="erp-grid">'
-            + '<div class="erp-field"><label>حد الائتمان</label><input type="text" value="' + (lim > 0 ? money_(lim) : 'بدون حد') + '" disabled></div>'
-            + '<div class="erp-field"><label>الرصيد الحالي</label><input type="text" value="' + money_(bal) + '" disabled></div>'
-            + '<div class="erp-field"><label>إجمالي المشتريات</label><input type="text" value="' + money_(c.totalPurchases) + '" disabled></div>'
-            + '</div>')
-        },
-        { id: 'docCuLinked', html: '<div id="docCuLinkedBox">' + DOC.empty_('⏳', 'جاري تحميل المستندات المرتبطة...') + '</div>' }
-      ])
-      + DOC.foot_([{ label: '✏️ تعديل', primary: true, disabled: true, title: 'الكتابة على لايف مقفولة لحد موافقة سيف' }]
-        .concat(DOC.actions_('customer', 'saved', { id: c.id }))
-        .concat([{ label: 'إلغاء', onclick: 'DOC.back_()' }]))
+      + DOC.section_('بيانات العرض', '<div class="erp-grid">'
+          + fld_('العميل', cust || '—')
+          + fld_('الحالة', (DOC.STATUS.quotation[st] || [st || '—'])[0])
+          + fld_('التاريخ', String(qField_(q, ['quotation_date', 'date', 'created_at']) || '—').slice(0, 10))
+          + fld_('صالح حتى', String(qField_(q, ['valid_till', 'expiry_date', 'valid_until']) || '—').slice(0, 10))
+          + fld_('نوع الطلب', qField_(q, ['quotation_type', 'type']) || '—')
+          + fld_('الشركة', 'ERP Pro')
+          + fld_('العملة', qField_(q, ['currency']) || 'EGP')
+          + fld_('الإجمالي', money_(total))
+        + '</div>')
+      + '<div class="erp-section"><div class="erp-section-h">البنود</div>'
+      + '<div class="erp-scan"><label>مسح الباركود</label><input type="text" placeholder="امسح الباركود أو اكتب كود الصنف" disabled></div>'
+      + '<div id="docQtItemsBox">' + itemsHtml_(null, total) + '</div>'
+      + '<div class="erp-totals"><div class="erp-tot"><span>إجمالي الكمية</span><b>0</b></div>'
+      + '<div class="erp-tot"><span>الإجمالي</span><b>' + money_(total) + '</b></div></div>'
       + '</div>'
-      + DOC.side_(c.name || 'عميل',
-          'عدد الفواتير: ' + (c.invoicesCount || 0) + '<br>'
-          + 'إجمالي المشتريات: ' + money_(c.totalPurchases) + '<br>'
-          + 'الرصيد: ' + money_(bal) + '<br>'
-          + 'حد الائتمان: ' + (lim > 0 ? money_(lim) : 'بدون حد')
-          + '<br><br>سجل النشاط: مفيش جدول نشاط/ملاحظات في القاعدة (بند مطلوب).',
-          String(c.phone || ''))
-      + '</div>'
-    );
-    loadLinked_(c);
-  }
-
-  async function loadLinked_(c) {
-    var box = document.getElementById('docCuLinkedBox');
-    if (!box) return;
-    try {
-      var r = await rpc_('rpc_customer_statement', { p_customer_id: c.id, p_phone: null, p_from: null, p_to: null, p_customer_name: null });
-      if (r.error) throw r.error;
-      var d = r.data || {};
-      var inv = d.invoices || d.sales || [];
-      var ord = d.orders || [];
-      if (!inv.length && !ord.length) { box.innerHTML = DOC.empty_('📄', 'مفيش مستندات مرتبطة بالعميل ده'); return; }
-      var h = '';
-      if (ord.length) {
-        h += '<div class="doc-side-h">أوردرات</div><table class="ex-tbl"><thead><tr><th>الأوردر</th><th class="num">الإجمالي</th><th>الحالة</th></tr></thead><tbody>'
-          + ord.slice(0, 8).map(function (o) {
-            return '<tr><td>' + esc_(o.order_number || o.id || '') + '</td><td class="num">' + money_(o.total) + '</td><td>' + DOC.pill('order', o.status) + '</td></tr>';
-          }).join('') + '</tbody></table>';
-      }
-      if (inv.length) {
-        h += '<div class="doc-side-h" style="margin-top:12px;">فواتير</div><table class="ex-tbl"><thead><tr><th>الفاتورة</th><th class="num">الإجمالي</th><th>الحالة</th></tr></thead><tbody>'
-          + inv.slice(0, 8).map(function (v) {
-            return '<tr><td>' + esc_(v.invoice_number || v.sale_id || v.id || '') + '</td><td class="num">' + money_(v.total) + '</td><td>' + DOC.pill('invoice', v.status) + '</td></tr>';
-          }).join('') + '</tbody></table>';
-      }
-      box.innerHTML = h;
-    } catch (e) {
-      box.innerHTML = DOC.empty_('🔌', 'كشف الحساب رجّع: ' + String((e && e.message) || e));
-    }
-  }
-
-
-  /* ---------- عروض الأسعار: ليستة ---------- */
-  var qt = { rows: [], loaded: false, status: '', sortAsc: false };
-
-  async function loadQuotations_(force) {
-    if (qt.loaded && !force) return qt.rows;
-    var r = await rpc_('rpc_quotations_list', { p_quotation_type: null, p_status: null, p_search: null, p_page: 1, p_size: 200 });
-    if (r.error) throw r.error;
-    var d = r.data || {};
-    qt.rows = d.rows || (Array.isArray(d) ? d : []);
-    qt.loaded = true;
-    return qt.rows;
-  }
-  function qField_(o, keys) { for (var i = 0; i < keys.length; i++) { if (o[keys[i]] != null && o[keys[i]] !== '') return o[keys[i]]; } return ''; }
-  function qRows_() {
-    if (!qt.status) return qt.rows;
-    return qt.rows.filter(function (x) { return String(qField_(x, ['status'])) === qt.status; });
-  }
-  function qTable_() {
-    var rows = qRows_();
-    if (!rows.length) return DOC.empty_('🧾', qt.loaded ? 'مفيش عروض أسعار بالحالة دي' : 'جاري التحميل');
-    var h = '<div class="erp-listbar"><span class="erp-count">' + rows.length + ' من ' + qt.rows.length + '</span></div>'
-      + '<table class="ex-tbl"><thead><tr><th style="width:28px;"><input type="checkbox" onchange="DOC.qtAll_(this)"></th>'
-      + '<th>رقم العرض</th><th>العميل</th><th class="sortable" onclick="DOC.qtSort_()">التاريخ <span class="erp-sort">' + (qt.sortAsc ? '▴' : '▾') + '</span></th>'
-      + '<th class="num">الإجمالي</th><th>الحالة</th></tr></thead><tbody>';
-    var tot = 0;
-    rows.forEach(function (q) {
-      var id = qField_(q, ['id', 'quotation_id']);
-      var num = qField_(q, ['quotation_number', 'number', 'code', 'quotation_no']);
-      var cust = qField_(q, ['customer_name', 'customer', 'customerName', 'party_name']);
-      var date = qField_(q, ['quotation_date', 'date', 'created_at']);
-      var total = Number(qField_(q, ['total', 'grand_total', 'amount']) || 0);
-      tot += total;
-      h += '<tr style="cursor:pointer;" onclick="DOC.go_(\'/quotations/' + esc_(id) + '\')">'
-        + '<td><input type="checkbox" class="erp-cb" data-name="' + esc_(num || '') + '" onclick="event.stopPropagation();DOC.qtSel_()"></td>'
-        + '<td><strong>' + esc_(num || String(id).slice(0, 8)) + '</strong></td>'
-        + '<td>' + esc_(cust || '—') + '</td>'
-        + '<td>' + esc_(date ? String(date).slice(0, 10) : '—') + '</td>'
-        + '<td class="num">' + money_(total) + '</td>'
-        + '<td>' + DOC.pill('quotation', qField_(q, ['status'])) + '</td></tr>';
-    });
-    h += '</tbody><tfoot><tr><td colspan="4">الإجمالي · ' + rows.length + ' عرض</td>'
-      + '<td class="num">' + money_(tot) + '</td><td></td></tr></tfoot></table>'
-      + DOC.pager_(1, rows.length, rows.length);
-    return h;
-  }
-  function renderQuotations_() {
-    setPageMeta_('عروض الأسعار', 'دورة حياة العرض: مسودة ← مُرسل ← مقبول/مرفوض ← تحويل لأوردر');
-    var opts = ['', 'draft', 'sent', 'accepted', 'rejected', 'expired', 'converted', 'cancelled'].map(function (v) {
-      var lab = v ? (DOC.STATUS.quotation[v] || [v])[0] : 'كل الحالات';
-      return '<option value="' + v + '"' + (qt.status === v ? ' selected' : '') + '>' + lab + '</option>';
-    }).join('');
-    setContent_(DOC.head_({
-      title: '🧾 عروض الأسعار', sub: qt.loaded ? qRows_().length + ' عرض' : 'جاري التحميل',
-      actions: '<button class="ex-btn primary" disabled title="الإنشاء على لايف مقفول لحد موافقة سيف">＋ جديد</button>'
-        + '<button class="ex-btn" onclick="DOC.qtReload_()">🔄 تحديث</button>'
-    })
-      + '<div class="ex-bar"><span class="ex-lbl">الحالة</span><select onchange="DOC.qtFilter_(this.value)">' + opts + '</select>'
-      + '<span class="erp-chip">＋ إضافة فلتر</span><span class="erp-chip">آخر ٣٠ يوم ▾</span></div>'
-      + '<div id="docQtBulk" class="erp-bulk" style="display:none;"></div>'
-      + '<div id="docQtBox" class="doc-panel">' + qTable_() + '</div>');
-    if (!qt.loaded) {
-      loadQuotations_(true).then(function () {
-        var box = document.getElementById('docQtBox'); if (box) box.innerHTML = qTable_();
-        var sub = document.querySelector('#content .ex-sub'); if (sub) sub.textContent = qRows_().length + ' عرض';
-      }).catch(errToast_);
-    }
-  }
-  DOC.qtFilter_ = function (v) { qt.status = v || ''; var b = document.getElementById('docQtBox'); if (b) b.innerHTML = qTable_(); };
-  DOC.qtReload_ = function () { qt.loaded = false; renderQuotations_(); };
-
-  /* ---------- عروض الأسعار: فورم ---------- */
-  async function openQuotation_(id) {
-    try { if (!qt.loaded) await loadQuotations_(true); } catch (e) { errToast_(e); }
-    var q = qt.rows.filter(function (x) { return String(qField_(x, ['id', 'quotation_id'])) === String(id); })[0];
-    if (!q) { toast_('العرض مش موجود', 'error'); DOC.go_('/quotations'); return; }
-    var st = qField_(q, ['status']);
-    var num = qField_(q, ['quotation_number', 'number', 'code', 'quotation_no']) || String(id).slice(0, 8);
-    var cust = qField_(q, ['customer_name', 'customer', 'customerName', 'party_name']);
-    var total = Number(qField_(q, ['total', 'grand_total', 'amount']) || 0);
-    setPageMeta_('عرض سعر', 'دورة حياة العرض والإجراءات المتاحة');
-    setContent_(
-      DOC.docHead_({
-        root: 'عروض الأسعار', docNo: num, status: DOC.pill('quotation', st), back: 'DOC.qtBack_()',
-        strip: (st === 'draft' ? 'مسودة — ابعته للعميل عشان تبدأ دورة الحياة.'
-          : st === 'sent' ? 'مُرسل للعميل — مستني ردّه (قبول أو رفض).'
-          : st === 'accepted' ? 'مقبول — حوّله لأوردر عشان يبدأ التنفيذ.'
-          : st === 'rejected' ? 'مرفوض — عدّل العرض وابعته تاني لو العميل طلب.'
-          : st === 'converted' ? 'اتحوّل لأوردر — العرض مقفول للتعديل.'
-          : st === 'expired' ? 'منتهي — اعمل عرض جديد بصلاحية محدّثة.'
-          : st === 'cancelled' ? 'ملغي — مينفعش يتعدّل.' : ''),
-        actions: '<span class="erp-chip" style="cursor:default;">Get Items From ▾</span>'
-          + '<button class="erp-nav" onclick="DOC.qtStep_(-1)" title="السابق">‹</button>'
-          + '<button class="erp-nav" onclick="DOC.qtStep_(1)" title="التالي">›</button>'
-          + '<button class="erp-nav" onclick="DOC.qtMore_(this)" title="المزيد">⋯</button>'
-          + DOC.actions_('quotation', st, { id: id }).map(function (b) {
-              return '<button class="ex-btn primary" disabled title="' + esc_(b.title || '') + '">' + esc_(b.label) + '</button>';
-            }).join('')
-          + '<button class="ex-btn" onclick="DOC.qtBack_()">‹ رجوع</button>'
-      })
-      + '<div class="doc-wrap"><div class="doc-main">'
-      + DOC.tabs_([{ id: 'docQtMain', label: 'بيانات العرض' }, { id: 'docQtItems', label: 'البنود' }, { id: 'docQtLife', label: 'دورة الحياة' }])
-      + DOC.panes_([
-        { id: 'docQtMain', html: DOC.section_('بيانات العرض', '<div class="erp-grid">'
-          + '<div class="erp-field"><label>العميل</label><input type="text" value="' + esc_(cust || '—') + '" disabled></div>'
-          + '<div class="erp-field"><label>الحالة</label><input type="text" value="' + esc_((DOC.STATUS.quotation[st] || [st || '—'])[0]) + '" disabled></div>'
-          + '<div class="erp-field"><label>التاريخ</label><input type="text" value="' + esc_(String(qField_(q, ['quotation_date', 'date', 'created_at']) || '—').slice(0, 10)) + '" disabled></div>'
-          + '<div class="erp-field"><label>النوع</label><input type="text" value="' + esc_(qField_(q, ['quotation_type', 'type']) || '—') + '" disabled></div>'
-          + '<div class="erp-field"><label>الإجمالي</label><input type="text" value="' + money_(total) + '" disabled></div>'
-          + '</div>') },
-        { id: 'docQtItems', html: '<div class="erp-scan"><label>Scan Barcode</label>'
-          + '<input type="text" placeholder="امسح الباركود أو اكتب كود الصنف" disabled></div>'
-          + '<div id="docQtItemsBox">' + DOC.empty_('⏳', 'جاري تحميل بنود العرض...') + '</div>' },
-        { id: 'docQtLife', html: '<div class="doc-life">' + ['draft', 'sent', 'accepted', 'converted'].map(function (k, i) {
-            var cur = ['draft', 'sent', 'accepted', 'converted'].indexOf(st);
-            var on = cur >= 0 && i <= cur;
-            return '<div class="doc-life-step' + (on ? ' on' : '') + '">' + esc_((DOC.STATUS.quotation[k] || [k])[0]) + '</div>';
-          }).join('<div class="doc-life-sep">›</div>') + '</div>' }
-      ])
-      + DOC.foot_(DOC.actions_('quotation', st, { id: id }).concat([{ label: 'إلغاء', onclick: 'DOC.qtBack_()' }]))
       + '</div>'
       + DOC.side_(cust || 'عرض سعر',
           'الحالة: ' + (DOC.STATUS.quotation[st] || [st || '—'])[0] + '<br>'
@@ -458,6 +288,9 @@
 
   /* ---------- بنود العرض ---------- */
   function pick_(o, keys) { for (var i = 0; i < keys.length; i++) { if (o && o[keys[i]] != null && o[keys[i]] !== '') return o[keys[i]]; } return ''; }
+  function fld_(label, val) {
+    return '<div class="erp-field"><label>' + esc_(label) + '</label><input type="text" value="' + esc_(val == null ? '' : String(val)) + '" disabled></div>';
+  }
   function itemsFrom_(d) {
     if (!d) return null;
     var cand = [d.items, d.quotation_items, d.lines, d.rows];
@@ -465,9 +298,7 @@
     return null;
   }
   function itemsHtml_(items, head) {
-    if (!items || !items.length) {
-      return DOC.empty_('📋', 'دالة عرض السعر رجّعت العرض من غير بنود — مفيش صفوف أضيف هنا.');
-    }
+    items = items || [];
     var h = '<table class="erp-items"><thead><tr><th style="width:28px;"></th><th style="width:34px;">#</th><th>الصنف</th><th>كود الصنف</th>'
       + '<th class="num">الكمية</th><th class="num">السعر</th><th class="num">الخصم</th><th class="num">الإجمالي</th><th style="width:28px;"></th></tr></thead><tbody>';
     var sub = 0, dis = 0, tot = 0;
@@ -504,7 +335,7 @@
       var items = itemsFrom_(r.data);
       box.innerHTML = itemsHtml_(items, total);
     } catch (e) {
-      box.innerHTML = DOC.empty_('🔌', 'تعذّر تحميل البنود: ' + String((e && e.message) || e));
+      box.innerHTML = itemsHtml_(null, total);
     }
   }
 
@@ -592,7 +423,7 @@
     + '@media (max-width:900px){.erp-grid{grid-template-columns:1fr 1fr;}}'
     + '.erp-field label{display:block;font-size:11px;color:var(--ex-muted);margin-bottom:4px;letter-spacing:.1px;}'
     + '.erp-field input,.erp-field select{width:100%;box-sizing:border-box;height:30px;padding:0 10px;font-size:13px;font-family:inherit;'
-    + 'border:1px solid transparent;border-radius:6px;background:var(--ex-th-bg);color:var(--ex-strong);}'
+    + 'border:1px solid var(--ex-border);border-radius:6px;background:var(--ex-th-bg);color:var(--ex-strong);}'
     + '.erp-field input:focus,.erp-field select:focus{outline:none;border-color:var(--ex-primary);background:var(--ex-panel-solid);}'
     + '.erp-side{width:250px;flex:0 0 250px;border-inline-start:1px solid var(--ex-border);padding-inline-start:16px;}'
     + '.erp-side-doc{font-size:13px;font-weight:700;color:var(--ex-strong);}'
@@ -621,9 +452,14 @@
     + '.erp-pgbtns{display:flex;gap:6px;}'
     + '.erp-scan{margin-bottom:10px;}.erp-scan label{display:block;font-size:11.5px;color:var(--ex-muted);margin-bottom:4px;}'
     + '.erp-scan input{width:280px;padding:7px 10px;border-radius:6px;border:1px solid transparent;background:var(--ex-th-bg);font-size:13px;font-family:inherit;}'
+    + '.erp-totals{margin-top:14px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;}'
+    + '.erp-tot{display:flex;align-items:baseline;justify-content:space-between;gap:28px;min-width:260px;font-size:12.5px;color:var(--ex-muted);}'
+    + '.erp-tot b{font-size:13.5px;color:var(--ex-strong);}'
+    + '.erp-grid{max-width:920px;}'
     + '.erp-more{position:absolute;background:var(--ex-panel-solid);border:1px solid var(--ex-border);border-radius:8px;box-shadow:0 10px 24px rgba(0,0,0,.14);padding:4px;z-index:50;min-width:170px;}'
     + '.erp-more-i{padding:7px 10px;font-size:12.5px;color:var(--ex-strong);border-radius:6px;cursor:default;}'
     + '.erp-more-i:hover{background:var(--ex-btn-hover);}'
     + '.erp-bc-actions{position:relative;}'
   document.head.appendChild(st);
 })();
+
