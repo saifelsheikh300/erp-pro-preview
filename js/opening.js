@@ -42,8 +42,39 @@
     amounts: {}, supAmounts: {}, treAmounts: {}, stock: {},
     equity: 0, equityAccount: '',
     q: { customers: '', suppliers: '', treasury: '', stock: '' },
-    savedReport: null, stockBusy: false, dateInvalid: false, delLegacy: false
+    savedReport: null, stockBusy: false, dateInvalid: false, delLegacy: false,
+    firstMovement: '', suggestedDate: ''
   };
+
+  // أول حركة مسجلة في النظام (عشان نقترح تاريخ افتتاح قبلها)
+  // بناخد أقل تاريخ في كل الجداول اللي السيرفر بيعتبرها «حركة» — من غير فلاتر، عشان الاقتراح يبقى أقدم ومقبول دايمًا
+  async function earliestMovement_() {
+    var qs = [
+      ['journal_headers', 'entry_date'],
+      ['stock_ledger_entries', 'posting_date'],
+      ['sales', 'sale_date'],
+      ['invoices', 'invoice_date'],
+      ['purchase_orders', 'order_date'],
+      ['supplier_payments', 'paid_at'],
+      ['sale_returns', 'entry_date'],
+      ['cash_flow', 'flow_date']
+    ];
+    var res = await Promise.all(qs.map(function (p) {
+      return supabaseClient.from(p[0]).select(p[1]).order(p[1], { ascending: true }).limit(1)
+        .then(function (r) {
+          if (r.error || !r.data || !r.data[0]) return '';
+          return String(r.data[0][p[1]] || '').slice(0, 10);
+        })
+        .catch(function () { return ''; });
+    }));
+    var dates = res.filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort();
+    return dates.length ? dates[0] : '';
+  }
+  function dayBefore_(iso) {
+    var d = new Date(iso + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().slice(0, 10);
+  }
 
   // ---------- تحميل ----------
   async function loadAll_() {
@@ -80,7 +111,9 @@
     op.equityAccount = preferred ? preferred.id : '';
 
     op.canEdit = op.report.canEdit !== false;
-    op.date = String(op.report.openingDate || today_()).slice(0, 10);
+    op.firstMovement = await earliestMovement_();
+    op.suggestedDate = op.firstMovement ? dayBefore_(op.firstMovement) : today_();
+    op.date = String(op.report.openingDate || op.suggestedDate || today_()).slice(0, 10);
     op.loaded = true;
   }
 
@@ -338,6 +371,10 @@
             '<input type="text" id="opDateTxt" inputmode="numeric" placeholder="يوم/شهر/سنة" value="' + esc_(isoToDmy_(op.date)) + '" ' +
             'oninput="opSetDateText_(this.value, this)" onblur="opDateBlur_(this)" style="padding:7px;margin-top:4px;display:block;width:150px;direction:ltr;text-align:center;"' + (op.canEdit ? '' : ' disabled') + '></div>' +
           '<div style="font-size:12px;opacity:.65;padding-bottom:9px;">الصيغة: يوم/شهر/سنة · ولازم يكون قبل أول حركة مسجلة في النظام</div>' +
+          '<div id="opDateWarn" style="font-size:12px;color:#f59e0b;padding-bottom:9px;">' +
+            (op.firstMovement && !(op.report && op.report.hasOpening)
+              ? ('أول حركة مسجلة: ' + esc_(isoToDmy_(op.firstMovement)) + ' — الاقتراح قبلها بيوم')
+              : '') + '</div>' +
           '<div style="font-size:13px;opacity:.8;">' +
             (op.report && op.report.hasOpening ? ('محفوظ حالياً: <b>' + esc_(op.report.openingDate || '') + '</b>') : 'لسه مفيش أرصدة محفوظة') +
           '</div>' +
@@ -384,13 +421,28 @@
     var iso = dmyToIso_(v);
     if (iso) { op.date = iso; op.dateInvalid = false; if (el) el.style.borderColor = ''; }
     else { op.dateInvalid = true; if (el) el.style.borderColor = '#f87171'; }
+    updateDateWarn_();
   };
   window.opDateBlur_ = function (el) {
     if (!el) return;
     var iso = dmyToIso_(el.value);
     if (iso) { op.date = iso; op.dateInvalid = false; el.style.borderColor = ''; el.value = isoToDmy_(iso); }
     else { op.dateInvalid = true; el.style.borderColor = '#f87171'; }
+    updateDateWarn_();
   };
+  function updateDateWarn_() {
+    var w = document.getElementById('opDateWarn');
+    if (!w) return;
+    if (op.firstMovement && !op.dateInvalid && op.date && op.date >= op.firstMovement) {
+      w.style.color = '#f87171';
+      w.textContent = 'التاريخ ده بعد أول حركة مسجلة (' + isoToDmy_(op.firstMovement) + ') والسيرفر هيرفض الحفظ — استخدم تاريخ قبل ' + isoToDmy_(op.firstMovement);
+    } else if (op.firstMovement && !(op.report && op.report.hasOpening)) {
+      w.style.color = '#f59e0b';
+      w.textContent = 'أول حركة مسجلة: ' + isoToDmy_(op.firstMovement) + ' — الاقتراح قبلها بيوم';
+    } else {
+      w.textContent = '';
+    }
+  }
   // حذف الأرصدة الافتتاحية (بيحتاج صلاحية Settings/حذف)
   window.opAskDelete_ = function () {
     var legacy = (op.report && op.report.legacy) ? Object.keys(op.report.legacy).filter(function (k) { return op.report.legacy[k]; }) : [];
