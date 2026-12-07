@@ -4145,5 +4145,6 @@
   document.addEventListener('DOMContentLoaded', polish_);
   window.addEventListener('load', polish_);
   try { new MutationObserver(polish_).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
-})();
   try { setTimeout(function () { E.companyLoad(0); }, 0); } catch (e) {}
+
+})();
