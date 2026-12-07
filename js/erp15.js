@@ -1207,6 +1207,24 @@
           try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'pos'); }); } catch (e) {}
           return E.pos();
         }
+        if (key === 'inventory') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'inventory'); }); } catch (e) {}
+          return E.stockBalance();
+        }
+        if (key === 'warehouses') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'warehouses'); }); } catch (e) {}
+          return E.warehouses();
+        }
+        if (key === 'recyclebin') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'recyclebin'); }); } catch (e) {}
+          return E.recycleBin();
+        }
         if (key === 'purchaserequests') {
           document.body.classList.remove('ex-noside');
           if (curWs) E.sidebar(curWs);
@@ -1735,6 +1753,179 @@
     t.textContent = 'تسجيل مصروف متاح في النسخة الحقيقية — المعاينة على وضع تجريبي.';
     document.body.appendChild(t);
     setTimeout(function () { t.remove(); }, 3400);
+  };
+
+  /* ---------------- Stock balance (ERPNext v15: رصيد المخزون) ---------------- */
+  var STK = { wh: '', low: false, q: '' };
+  function stkSeed_() {
+    if (S.stockBalance && S.stockBalance.length) return S.stockBalance;
+    var items = (typeof PROD !== 'undefined' ? PROD : []).map(function (p) { return { n: p.n, p: p.p }; });
+    var whs = ['المخزن الرئيسي', 'فرع مدينة نصر', 'فرع المعادي'];
+    S.stockBalance = items.map(function (it, i) {
+      var q = [42, 118, 7, 63, 25, 90, 14, 58, 33, 12, 76, 21][i % 12];
+      var split = [Math.round(q * 0.6), Math.round(q * 0.25), q - Math.round(q * 0.6) - Math.round(q * 0.25)];
+      return { n: it.n, p: it.p, qty: split, reorder: 20 };
+    });
+    S.stockWarehouses = whs;
+    saveS_(S);
+    return S.stockBalance;
+  }
+  function stkTotal_(r) { return r.qty.reduce(function (s, q) { return s + q; }, 0); }
+  E.stkSet = function (k, v) { STK[k] = v; E.stockBalance(); };
+  E.stkExport = function () {
+    var whs = S.stockWarehouses || [];
+    var head = ['الصنف'].concat(whs).concat(['الإجمالي', 'سعر الوحدة', 'القيمة']);
+    var widths = [30].concat(whs.map(function () { return 16; })).concat([12, 14, 16]);
+    return E.exportSheet('stock-balance', 'رصيد المخزون', head, widths,
+      stkRows_().map(function (r) {
+        return [r.n].concat(r.qty).concat([stkTotal_(r), Math.round(r.p * 100) / 100, Math.round(stkTotal_(r) * r.p * 100) / 100]);
+      }));
+  };
+  function stkRows_() {
+    var rows = stkSeed_().filter(function (r) {
+      if (STK.q && String(r.n).indexOf(STK.q) < 0) return false;
+      if (STK.low && stkTotal_(r) >= r.reorder) return false;
+      return true;
+    });
+    return rows;
+  }
+  E.stockBalance = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var whs = S.stockWarehouses || ['المخزن الرئيسي'];
+    var all = stkSeed_(), rows = stkRows_();
+    var value = all.reduce(function (s, r) { return s + stkTotal_(r) * r.p; }, 0);
+    var lowCount = all.filter(function (r) { return stkTotal_(r) < r.reorder; }).length;
+    var units = all.reduce(function (s, r) { return s + stkTotal_(r); }, 0);
+    box.innerHTML = '<div class="e15-page e15-stk">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'inventory\')">المخازن</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">رصيد المخزون ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.stkExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-ib" onclick="ERP15.stockBalance()">' + I.refresh + '</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.stkToast()">' + I.plus + 'حركة مخزون</button>'
+      + '</div></div>'
+      + '<div class="e15-stk-strip">'
+      + '<div class="i"><span>عدد الأصناف</span><b>' + all.length + '</b></div>'
+      + '<div class="i"><span>إجمالي الوحدات</span><b>' + units + '</b></div>'
+      + '<div class="i"><span>قيمة المخزون</span><b>' + E.money(value) + '</b></div>'
+      + '<div class="i warn"><span>أصناف تحت حد الطلب</span><b>' + lowCount + '</b></div>'
+      + '</div>'
+      + '<div class="e15-stk-filters">'
+      + '<input class="e15-pill" placeholder="بحث بالصنف" value="' + E.esc(STK.q) + '" oninput="ERP15.stkSet(\'q\',this.value)">'
+      + '<button class="e15-stk-chip' + (STK.low ? ' on' : '') + '" onclick="ERP15.stkSet(\'low\',' + (!STK.low) + ')">الأصناف الناقصة فقط</button>'
+      + '<span class="e15-stk-hint">الكميات موزّعة على ' + whs.length + ' مخازن</span>'
+      + '</div>'
+      + '<div class="e15-so-tblwrap"><table class="e15-tbl e15-stk-tbl"><thead><tr><th>الصنف</th>'
+      + whs.map(function (w) { return '<th class="num">' + E.esc(w) + '</th>'; }).join('')
+      + '<th class="num">الإجمالي</th><th class="num">سعر الوحدة</th><th class="num">القيمة</th></tr></thead><tbody>'
+      + (rows.length ? rows.map(function (r) {
+          var t = stkTotal_(r), low = t < r.reorder;
+          return '<tr' + (low ? ' class="low"' : '') + '><td class="e15-stk-item">' + E.esc(r.n)
+            + (low ? '<span class="e15-stk-flag">تحت الحد</span>' : '') + '</td>'
+            + r.qty.map(function (q) { return '<td class="num">' + q + '</td>'; }).join('')
+            + '<td class="num b">' + t + '</td>'
+            + '<td class="num">' + E.money(r.p) + '</td>'
+            + '<td class="num">' + E.money(t * r.p) + '</td></tr>';
+        }).join('') : '<tr><td colspan="' + (whs.length + 4) + '" class="e15-cs-empty">لا توجد أصناف مطابقة</td></tr>')
+      + '</tbody></table></div></div>';
+    return true;
+  };
+  E.stkToast = function () {
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'تسجيل حركة مخزون متاح في النسخة الحقيقية — المعاينة على وضع تجريبي.';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
+  };
+
+  /* ---------------- Warehouses (ERPNext v15: مخزن) ---------------- */
+  function whSeed_() {
+    if (S.warehouseInfo && S.warehouseInfo.length) return S.warehouseInfo;
+    S.warehouseInfo = [
+      { n: 'المخزن الرئيسي', addr: 'المنطقة الصناعية — مدينة السادس من أكتوبر', cap: 78, items: 412, kind: 'مخزن رئيسي' },
+      { n: 'فرع مدينة نصر', addr: 'عباس العقاد — مدينة نصر', cap: 44, items: 186, kind: 'فرع' },
+      { n: 'فرع المعادي', addr: 'شارع ٩ — المعادي', cap: 31, items: 122, kind: 'فرع' },
+      { n: 'مخزن المرتجعات', addr: 'داخل المخزن الرئيسي', cap: 12, items: 34, kind: 'مرتجعات' }
+    ];
+    saveS_(S);
+    return S.warehouseInfo;
+  }
+  E.warehouses = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var list = whSeed_();
+    box.innerHTML = '<div class="e15-page e15-wh">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'inventory\')">المخازن</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">المخازن ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-ib" onclick="ERP15.warehouses()">' + I.refresh + '</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.whToast()">' + I.plus + 'مخزن جديد</button>'
+      + '</div></div>'
+      + '<div class="e15-wh-grid">'
+      + list.map(function (w, i) {
+          var fill = w.cap;
+          return '<div class="e15-wh-card"><div class="top"><div class="n">' + E.esc(w.n) + '</div>'
+            + '<span class="kind">' + E.esc(w.kind) + '</span></div>'
+            + '<div class="addr">' + E.esc(w.addr) + '</div>'
+            + '<div class="fill"><div class="bar"><i class="' + (fill > 70 ? 'hi' : '') + '" style="width:' + fill + '%"></i></div>'
+            + '<span>' + fill + '% مشغول</span></div>'
+            + '<div class="foot"><span>' + w.items + ' صنف</span>'
+            + '<a onclick="ERP15.stockBalance()">عرض الرصيد</a></div></div>';
+        }).join('')
+      + '</div></div>';
+    return true;
+  };
+  E.whToast = function () {
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'إضافة مخزن متاحة في النسخة الحقيقية — المعاينة على وضع تجريبي.';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
+  };
+
+  /* ---------------- Recycle bin (ERPNext v15: سلة المحذوفات) ---------------- */
+  function rbSeed_() {
+    if (S.recycleBin && S.recycleBin.length) return S.recycleBin;
+    S.recycleBin = [
+      { id: 'rb1', kind: 'فاتورة مبيعات', ref: 'SINV-2026-00018', by: 'أحمد سامي', at: '2026-03-02', why: 'تكرار' },
+      { id: 'rb2', kind: 'أمر بيع', ref: 'SO-2026-00042', by: 'منى عبد الرحمن', at: '2026-03-05', why: 'العميل ألغى' },
+      { id: 'rb3', kind: 'صنف', ref: 'كابل HDMI 3م', by: 'خالد فؤاد', at: '2026-03-07', why: 'صنف مكرر' },
+      { id: 'rb4', kind: 'قيد يومية', ref: 'JV-2026-00091', by: 'سارة إبراهيم', at: '2026-03-09', why: 'قيد خاطئ' }
+    ];
+    saveS_(S);
+    return S.recycleBin;
+  }
+  E.rbRestore = function (id) {
+    var list = rbSeed_();
+    var r = list.filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    S.recycleBin = list.filter(function (x) { return x.id !== id; });
+    saveS_(S);
+    E.recycleBin();
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'تم استرجاع ' + r.ref + ' (وضع تجريبي).';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
+  };
+  E.recycleBin = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var list = rbSeed_();
+    box.innerHTML = '<div class="e15-page e15-rb">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'inventory\')">المخازن</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">سلة المحذوفات ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions"><button class="e15-ib" onclick="ERP15.recycleBin()">' + I.refresh + '</button></div></div>'
+      + '<div class="e15-rb-note">المستندات المحذوفة بتتحفظ هنا لمدة ٣٠ يوم قبل الحذف النهائي — الاسترجاع بيرجّعها زي ما كانت.</div>'
+      + (list.length ? '<div class="e15-rb-list">' + list.map(function (r) {
+          return '<div class="e15-rb-row"><div class="l"><div class="ref">' + E.esc(r.ref) + '</div>'
+            + '<div class="meta">' + E.esc(r.kind) + ' · حذفه ' + E.esc(r.by) + ' · ' + E.date(r.at) + '</div></div>'
+            + '<div class="why">' + E.esc(r.why) + '</div>'
+            + '<button onclick="ERP15.rbRestore(\'' + r.id + '\')">استرجاع</button></div>';
+        }).join('') + '</div>' : '<div class="e15-pr-empty">السلة فاضية — مفيش مستندات محذوفة</div>')
+      + '</div>';
+    return true;
   };
 
   /* ---------------- emoji -> line SVG icons + required asterisk ---------------- */
