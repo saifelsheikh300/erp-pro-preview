@@ -209,6 +209,10 @@
     + '.header .header-right>*:not(.ex-user-chip),.ex-tile,.doc-empty-ico,.doc-empty{filter:grayscale(1);}'
     + '#pageTitle,.ex-ttl,h1{font-size:20px !important;font-weight:600 !important;letter-spacing:0 !important;}'
     + '#pageSubtitle,.ex-sub{font-size:12px !important;color:var(--ex-muted) !important;}'
+
+    + '.ex-navbar{height:48px !important;min-height:48px !important;background:#fff !important;border-bottom:1px solid var(--ex-border) !important;box-shadow:none !important;}'
+    + '.user-avatar{background:oklch(0.913 0 0) !important;color:oklch(0.205 0 0) !important;box-shadow:none !important;border:0 !important;}'
+    + '.header-right>*:not(.ex-user-chip){filter:grayscale(1);}'
   document.head.appendChild(st);
 
   // ---------- ٢) الموديولات: مصدر واحد لسطح المكتب والسايدبار ----------
@@ -479,6 +483,8 @@
       if (!chip || chip.parentElement.classList.contains('ex-user-chip')) return;
       var box = chip.parentElement;
       box.classList.add('ex-user-chip');
+      var bar_ = document.querySelector('.header-right');
+      if (bar_ && bar_.parentElement) bar_.parentElement.classList.add('ex-navbar');
       var name = (document.querySelector('.uname') || {}).textContent || '';
       var role = (document.querySelector('.urole') || {}).textContent || '';
       var m = document.createElement('div');
