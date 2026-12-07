@@ -155,7 +155,7 @@
         + '</div>' + kids;
     }).join('');
     side.innerHTML = '<div class="brand"><div class="logo">م</div><div><div class="t">منظومة</div><div class="s">MANZUMA</div></div></div>'
-      + '<div class="company"><span>Elsharkwy</span><span class="av">E</span></div>'
+      + '<div class="company"><span>Elsharkawy</span><span class="av">E</span></div>'
       + '<div class="groups">' + groups + '</div>'
       + '<div class="foot"><div class="row" data-foot="settings">' + svg(IC.gear) + '<span>الإعدادات</span></div>'
       + '<div class="row" data-foot="lang">' + svg(IC.globe) + '<span>English</span></div></div>';
@@ -263,6 +263,35 @@
     });
   }
 
+
+  /* real system alerts — nothing to say means no bar at all */
+  function sysAlerts() {
+    var out = [];
+    try {
+      var st = JSON.parse(localStorage.getItem('erp15_store_v1') || '{}');
+      var drafts = 0, pending = 0, checksDue = 0;
+      Object.keys(st || {}).forEach(function (k) {
+        var v = st[k];
+        if (!v || !v.length || !v[0] || typeof v[0] !== 'object') return;
+        v.forEach(function (r) {
+          var s = String(r.status || r.state || '');
+          if (/مسودة|draft/i.test(s)) drafts++;
+          else if (/معلق|بانتظار|pending/i.test(s)) pending++;
+        });
+      });
+      if (st && st.checks && st.checks.length) {
+        st.checks.forEach(function (c) {
+          var s = String(c.status || '');
+          if (!/مدفوع|محصل|paid/i.test(s) && c.due) checksDue++;
+        });
+      }
+      if (checksDue) out.push({ t: checksDue + ' شيك مستحق غير محصّل', s: 'bad' });
+      if (drafts) out.push({ t: drafts + ' مستند مسودة محتاج ترحيل', s: 'warn' });
+      if (pending) out.push({ t: pending + ' مستند معلّق محتاج اعتماد', s: 'info' });
+    } catch (e) {}
+    return out;
+  }
+
   function topbar() {
     var old = document.getElementById('mzTop');
     if (old) old.remove();
@@ -279,14 +308,22 @@
       + '<button class="mz-icon-btn" id="mzAcct" title="حساب الشركة">' + svg('<circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>') + '</button>'
       + '</div>';
     var banner = document.getElementById('mzBanner');
-    if (!banner) {
-      banner = document.createElement('div');
-      banner.id = 'mzBanner';
-      banner.className = 'mz-banner';
-      banner.innerHTML = '<span>أنت في الفترة التجريبية، متبقي ١٥ يوم · ستنتهي في ٣١ ديسمبر ٢٠٢٦</span><button class="btn">عرض الباقات</button>';
-      document.body.insertBefore(banner, document.body.firstChild);
+    var alerts = sysAlerts();
+    if (!alerts.length) {
+      if (banner) banner.remove();
+      document.body.insertBefore(bar, document.body.firstChild);
+    } else {
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'mzBanner';
+        banner.className = 'mz-banner';
+        document.body.insertBefore(banner, document.body.firstChild);
+      }
+      banner.innerHTML = alerts.map(function (a) {
+        return '<span class="al al-' + (a.s || 'warn') + '">' + a.t + '</span>';
+      }).join('') + '<button class="btn" onclick="ERP15.mzGo(\'#hubacc\',\'إعدادات المحاسبة\',\'الإعدادات\')">مراجعة</button>';
+      if (banner.nextSibling !== bar) document.body.insertBefore(bar, banner.nextSibling);
     }
-    document.body.insertBefore(bar, banner.nextSibling);
     var burger = document.getElementById('mzBurger');
     if (burger) burger.addEventListener('click', function () { document.body.classList.toggle('side-collapsed'); });
     var box = document.getElementById('mzSearchBox');
