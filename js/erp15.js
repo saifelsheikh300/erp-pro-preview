@@ -23,6 +23,9 @@
     dots: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.3-4.3"/></svg>',
     download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 4v10m0 0 4-4m-4 4-4-4"/><path d="M4 18h16"/></svg>',
+    cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/><path d="M2 3h3l2.6 12h11L21 7H6"/></svg>',
+    box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
+    users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17 5.2a3 3 0 0 1 0 5.6M18 20a5.6 5.6 0 0 0-2-4.2"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 6 4 12l5 6"/><path d="M4 12h16"/></svg>',
   };
 
@@ -440,6 +443,13 @@
 
     try {
       var ser = monthSeries(inv, period);
+      var _allZero = !sales && !expenses && !net && !ser.some(function (x) { return x.v > 0; });
+      if (_allZero) {
+        var ph = '<div class="mz-chart-empty">لا توجد بيانات للفترة المحددة بعد. أول ما تسجل فاتورة أو مصروف، الرسم هيتحرك.</div>';
+        var e1 = document.getElementById('mzLine'); if (e1) e1.innerHTML = ph;
+        var e2 = document.getElementById('mzBar2'); if (e2) e2.innerHTML = ph;
+        return;
+      }
       lineChart(document.getElementById('mzLine'), [
         { c: '#7c3aed', labels: ser.map(function (s) { return s.l; }), pts: ser.map(function (s) { return s.v; }) },
         { c: '#0289f7', labels: ser.map(function (s) { return s.l; }), pts: ser.map(function (s) { return Math.round(s.v * 0.16); }) }
