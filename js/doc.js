@@ -444,12 +444,11 @@
       + '<div class="erp-tot"><span>الإجمالي</span><b>' + money_(total) + '</b></div></div>'
       + '</div>'
       + '</div>'
-      + DOC.side_(cust || 'عرض سعر',
+      + DOC.side_('',
           'الحالة: ' + (DOC.STATUS.quotation[st] || [st || '—'])[0] + '<br>'
           + 'الإجمالي: ' + money_(total) + '<br>'
-          + 'النوع: ' + esc_(qField_(q, ['quotation_type', 'type']) || '—')
-          + '<br><br>سجل النشاط: مفيش جدول نشاط/ملاحظات في القاعدة (بند مطلوب).',
-          num)
+          + 'النوع: ' + esc_(qField_(q, ['quotation_type', 'type']) || '—'),
+          '')
       + '</div>'
     );
     loadQuotationItems_(id, total);
