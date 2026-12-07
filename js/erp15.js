@@ -74,14 +74,22 @@
     opts = opts || {};
     var w = el.clientWidth || 640, h = opts.height || 190;
     var padR = 40, padB = 26, padT = 12, padL = 10;
-    var max = Math.max.apply(null, data.map(function (d) { return d.v; }).concat([1]));
-    var nice = Math.ceil(max / 3) * 3 || 3;
+    var max = Math.max.apply(null, data.map(function (d) { return d.v; }).concat([0]));
+    function niceStep_(m) {
+      if (m <= 0) return 100;
+      var p = Math.pow(10, Math.floor(Math.log(m) / Math.LN10));
+      var r = m / p;
+      var f = r <= 1 ? 1 : r <= 2 ? 2 : r <= 2.5 ? 2.5 : r <= 5 ? 5 : 10;
+      return f * p;
+    }
+    var stepV = niceStep_(max / 3);
+    var nice = stepV * 3;
     var bw = Math.max(6, Math.min(26, (w - padR - padL) / data.length * 0.55));
     var svg = ['<svg class="e15-chart" viewBox="0 0 ' + w + ' ' + h + '">'];
     for (var g = 0; g <= 3; g++) {
       var y = padT + (h - padT - padB) * (g / 3);
       svg.push('<line class="grid" x1="' + padL + '" x2="' + (w - padR) + '" y1="' + y + '" y2="' + y + '"/>');
-      svg.push('<text class="axis" x="' + (w - padR + 6) + '" y="' + (y + 3) + '">' + int_(Math.round(nice * (1 - g / 3))) + '</text>');
+      svg.push('<text class="axis" x="' + (w - padR + 6) + '" y="' + (y + 3) + '">' + int_(stepV * (3 - g)) + '</text>');
     }
     var step = (w - padR - padL) / data.length;
     data.forEach(function (d, i) {
