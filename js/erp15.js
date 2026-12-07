@@ -796,7 +796,7 @@
     var custs = (S.customers || []).slice(0, 5);
     box.innerHTML = '<div class="e15-page e15-pos-page">'
       + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'sales\')">المبيعات</a><span>›</span></div>'
-      + '<div class="e15-pos-head"><div class="e15-title">نقطة البيع <span class="e15-pos-chip">نقطة البيع - محل</span></div>'
+      + '<div class="e15-pos-head"><div class="e15-title">نقطة البيع <span class="e15-pos-chip">نقطة البيع - محل</span>' + DEMO_TAG + '</div>'
       + '<div class="e15-pos-tools"><button class="e15-ib">' + I.dots + '</button>'
       + '<button class="e15-pos-full" onclick="ERP15.posFull(this)">Full Screen</button></div></div>'
       + '<div class="e15-pos-wrap">'
@@ -957,7 +957,7 @@
     };
     box.innerHTML = '<div class="e15-page e15-so">'
       + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'sales\')">المبيعات</a><span>›</span></div>'
-      + '<div class="e15-head"><div class="e15-title">أوامر البيع</div>'
+      + '<div class="e15-head"><div class="e15-title">أوامر البيع ' + DEMO_TAG + '</div>'
       + '<div class="e15-head-actions">'
       + '<button class="e15-btn" onclick="ERP15.soExport()">' + I.download + 'تصدير Excel</button>'
       + '<button class="e15-btn">عرض منسدل ' + I.chevron + '</button>'
