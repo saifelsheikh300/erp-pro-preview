@@ -671,6 +671,178 @@
       d.series.map(function (s) { return [s.name].concat(s.v.map(function (v) { return Math.round(v * 1000) / 1000; })); }));
   };
 
+  /* ---------------- POS (ERPNext v15: نقطة البيع) ---------------- */
+  var POS = { cart: {}, q: '', gq: '', cust: '', showCust: false };
+  var PROD = [
+    { n: 'هاتف ذكي', e: 'Smartphone', p: 1000, ic: 'phone' },
+    { n: 'كتاب', e: 'Book', p: 500, ic: 'book' },
+    { n: 'لابتوب', e: 'Laptop', p: 800, ic: 'laptop' },
+    { n: 'تي شيرت', e: 'T-shirt', p: 800, ic: 'shirt' },
+    { n: 'حقيبة ظهر', e: 'Backpack', p: 500, ic: 'bag' },
+    { n: 'تلفزيون', e: 'Television', p: 900, ic: 'tv' },
+    { n: 'مج سيراميك', e: 'Coffee Mug', p: 890, ic: 'mug' },
+    { n: 'حذاء رياضي', e: 'Sneakers', p: 100, ic: 'shoe' },
+    { n: 'كاميرا', e: 'Camera', p: 900, ic: 'camera' },
+    { n: 'سماعات', e: 'Headphones', p: 300, ic: 'head' },
+    { n: 'ساعة', e: 'Watch', p: 750, ic: 'watch' },
+    { n: 'شاحن', e: 'Charger', p: 150, ic: 'charger' }
+  ];
+  var PIC = {
+    phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+    book: '<path d="M4 5h8a2 2 0 0 1 2 2v13H6a2 2 0 0 1-2-2z"/><path d="M20 5h-6a2 2 0 0 0-2 2v13h6a2 2 0 0 0 2-2z"/>',
+    laptop: '<rect x="4" y="5" width="16" height="10" rx="1.5"/><path d="M2 19h20"/>',
+    shirt: '<path d="M8 4 5 6 3 10l3 2v8h12v-8l3-2-2-4-3-2-4 3z"/>',
+    bag: '<path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+    tv: '<rect x="3" y="5" width="18" height="12" rx="1.5"/><path d="M9 21h6M12 17v4"/>',
+    mug: '<path d="M5 7h11v10a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M16 9h2a2 2 0 0 1 0 4h-2"/>',
+    shoe: '<path d="M3 16h18v3H3z"/><path d="M3 16c0-3 2-4 4-6l4 3 5-2 5 4v1z"/>',
+    camera: '<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3.4"/><path d="M8 7l1.5-2h5L16 7"/>',
+    head: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
+    watch: '<circle cx="12" cy="12" r="5"/><path d="M12 9v3l2 1M9 4h6M9 20h6"/>',
+    charger: '<path d="M8 3v5M16 3v5"/><rect x="6" y="8" width="12" height="6" rx="2"/><path d="M12 14v6"/>'
+  };
+  function posCount_() { var n = 0; Object.keys(POS.cart).forEach(function (k) { n += POS.cart[k]; }); return n; }
+  function posTotal_() { var t = 0; Object.keys(POS.cart).forEach(function (k) { t += POS.cart[k] * (PROD[k] ? PROD[k].p : 0); }); return t; }
+  E.posAdd = function (i) {
+    POS.cart[i] = (POS.cart[i] || 0) + 1;
+    E.posPaintCart();
+  };
+  E.posRemove = function (i) {
+    if (!POS.cart[i]) return;
+    POS.cart[i] -= 1;
+    if (POS.cart[i] <= 0) delete POS.cart[i];
+    E.posPaintCart();
+  };
+  E.posPaintCart = function () {
+    var box = document.getElementById('posCart');
+    if (!box) return;
+    var keys = Object.keys(POS.cart);
+    if (!keys.length) {
+      box.innerHTML = '<div class="e15-pos-empty">لا توجد عناصر في سلة التسوق</div>';
+    } else {
+      box.innerHTML = keys.map(function (k) {
+        var p = PROD[k];
+        return '<div class="e15-pos-line"><button class="e15-pos-minus" onclick="ERP15.posRemove(' + k + ')">−</button>'
+          + '<span class="q">' + POS.cart[k] + '</span>'
+          + '<button class="e15-pos-plus" onclick="ERP15.posAdd(' + k + ')">+</button>'
+          + '<span class="nm">' + E.esc(p.n) + '</span>'
+          + '<span class="pr">' + E.money(p.p * POS.cart[k]) + '</span></div>';
+      }).join('');
+    }
+    var qty = posCount_(), tot = posTotal_();
+    var q = document.getElementById('posQty'), s = document.getElementById('posSub'), g = document.getElementById('posTot'), pay = document.getElementById('posPay');
+    if (q) q.innerHTML = int_(qty);
+    if (s) s.innerHTML = E.money(tot);
+    if (g) g.innerHTML = E.money(tot);
+    if (pay) { pay.disabled = !keys.length; pay.classList.toggle('on', !!keys.length); }
+    var badges = document.querySelectorAll('.e15-pos-card');
+    Array.prototype.forEach.call(badges, function (c) {
+      var i = +c.getAttribute('data-i');
+      var b = c.querySelector('.e15-pos-badge');
+      if (b) b.textContent = POS.cart[i] || 0;
+      c.classList.toggle('in', !!POS.cart[i]);
+    });
+  };
+  E.posFilter = function (v) { POS.q = v || ''; E.posPaintGrid(); };
+  E.posFilterG = function (v) { POS.gq = v || ''; E.posPaintGrid(); };
+  E.posPaintGrid = function () {
+    var box = document.getElementById('posGrid');
+    if (!box) return;
+    var q = (POS.q || '').trim().toLowerCase();
+    var g = (POS.gq || '').trim().toLowerCase();
+    var list = PROD.map(function (p, i) { return { p: p, i: i }; }).filter(function (o) {
+      var hay = (o.p.n + ' ' + o.p.e).toLowerCase();
+      if (q && hay.indexOf(q) < 0) return false;
+      if (g && hay.indexOf(g) < 0) return false;
+      return true;
+    });
+    box.innerHTML = list.map(function (o) {
+      var p = o.p;
+      return '<div class="e15-pos-card' + (POS.cart[o.i] ? ' in' : '') + '" data-i="' + o.i + '" onclick="ERP15.posAdd(' + o.i + ')">'
+        + '<span class="e15-pos-badge">' + (POS.cart[o.i] || 0) + '</span>'
+        + '<div class="e15-pos-img">' + svg_(PIC[p.ic] || PIC.book) + '</div>'
+        + '<div class="e15-pos-name">' + E.esc(p.n) + '</div>'
+        + '<div class="e15-pos-price">' + E.money(p.p) + '</div></div>';
+    }).join('') || '<div class="e15-pos-empty">لا توجد عناصر مطابقة</div>';
+  };
+  E.posPay = function () {
+    if (!posCount_()) return;
+    var t = posTotal_();
+    var box = document.getElementById('content');
+    var ov = document.createElement('div');
+    ov.className = 'e15-pos-ov';
+    ov.innerHTML = '<div class="e15-pos-dlg"><div class="h">دفع</div>'
+      + '<div class="r"><span>المجموع الإجمالي</span><b>' + E.money(t) + '</b></div>'
+      + '<div class="r"><span>طريقة الدفع</span><b>نقدي</b></div>'
+      + '<div class="f"><button class="e15-btn" onclick="this.closest(\'.e15-pos-ov\').remove()">إلغاء</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.posDone(this)">تأكيد الدفع</button></div></div>';
+    box.appendChild(ov);
+  };
+  E.posDone = function (btn) {
+    var ov = btn.closest('.e15-pos-ov');
+    var n = posCount_(), t = posTotal_();
+    POS.cart = {};
+    if (ov) ov.remove();
+    E.posPaintCart(); E.posPaintGrid();
+    var toast = document.createElement('div');
+    toast.className = 'e15-toast';
+    toast.textContent = 'تم الدفع — ' + n + ' عنصر بإجمالي ' + E.moneyPlain(t) + ' (وضع تجريبي، لم يُسجَّل في القاعدة)';
+    document.body.appendChild(toast);
+    setTimeout(function () { toast.remove(); }, 4200);
+  };
+  E.pos = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var custs = (S.customers || []).slice(0, 5);
+    box.innerHTML = '<div class="e15-page e15-pos-page">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'sales\')">المبيعات</a><span>›</span></div>'
+      + '<div class="e15-pos-head"><div class="e15-title">نقطة البيع <span class="e15-pos-chip">نقطة البيع - محل</span></div>'
+      + '<div class="e15-pos-tools"><button class="e15-ib">' + I.dots + '</button>'
+      + '<button class="e15-pos-full" onclick="ERP15.posFull(this)">Full Screen</button></div></div>'
+      + '<div class="e15-pos-wrap">'
+      + '<div class="e15-pos-items"><div class="e15-pos-ihead"><span>جميع العناصر</span></div>'
+      + '<div class="e15-pos-filters">'
+      + '<input class="e15-pos-in" placeholder="حدد مجموعة العناصر" oninput="ERP15.posFilterG(this.value)">'
+      + '<input class="e15-pos-in" placeholder="ابحث باستخدام رمز المنتج أو الرقم التسلسلي" oninput="ERP15.posFilter(this.value)">'
+      + '</div><div class="e15-pos-grid" id="posGrid"></div></div>'
+      + '<div class="e15-pos-side">'
+      + '<div class="e15-pos-cust"><input class="e15-pos-in" placeholder="البحث عن طريق اسم العميل ، الهاتف ، البريد الإلكتروني." oninput="ERP15.posCust(this.value)">'
+      + '<div class="e15-pos-cust-list" id="posCustList">' + custs.map(function (c) {
+          return '<div class="e15-pos-cust-i" onclick="ERP15.posPick(\'' + E.esc(c.name).replace(/'/g, "\\'") + '\')"><b>' + E.esc(c.name) + '</b>'
+            + '<span>' + E.esc(c.name) + '، ' + E.esc(c.group || 'Demo Customer Group') + '</span></div>';
+        }).join('') + '</div>'
+      + '<div class="e15-pos-links"><span onclick="ERP15.posNoop()">المرشحات المطبقة على</span>'
+      + '<span onclick="ERP15.posNewCust()">+ إنشاء عميل جديد</span>'
+      + '<span onclick="ERP15.posNoop()">البحث المتقدم</span></div></div>'
+      + '<div class="e15-pos-cart" id="posCart"></div>'
+      + '<div class="e15-pos-totals">'
+      + '<div class="r"><span>الكمية الإجمالية</span><b id="posQty">0</b></div>'
+      + '<div class="r"><span>صافي المبلغ</span><b id="posSub">0.00</b></div>'
+      + '<div class="r big"><span>المجموع الإجمالي</span><b id="posTot">0.00</b></div>'
+      + '<button class="e15-pos-pay" id="posPay" onclick="ERP15.posPay()" disabled>دفع</button>'
+      + '</div></div></div></div>';
+    E.posPaintGrid(); E.posPaintCart();
+    return true;
+  };
+  E.posCust = function (v) {
+    var q = (v || '').trim().toLowerCase();
+    var list = (S.customers || []).filter(function (c) { return !q || (c.name + ' ' + (c.phone || '')).toLowerCase().indexOf(q) >= 0; }).slice(0, 5);
+    var el = document.getElementById('posCustList');
+    if (el) el.innerHTML = list.map(function (c) {
+      return '<div class="e15-pos-cust-i" onclick="ERP15.posPick(\'' + E.esc(c.name).replace(/'/g, "\\'") + '\')"><b>' + E.esc(c.name) + '</b>'
+        + '<span>' + E.esc(c.name) + '، ' + E.esc(c.group || 'Demo Customer Group') + '</span></div>';
+    }).join('') || '<div class="e15-pos-empty sm">لا يوجد عملاء مطابقون</div>';
+  };
+  E.posPick = function (name) { POS.cust = name; E.posPay(); };
+  E.posNewCust = function () { E.posPay(); };
+  E.posNoop = function () {};
+  E.posFull = function (btn) {
+    try {
+      if (!document.fullscreenElement) { document.documentElement.requestFullscreen(); btn.textContent = 'Exit Full Screen'; }
+      else { document.exitFullscreen(); btn.textContent = 'Full Screen'; }
+    } catch (e) {}
+  };
+
   /* ---------------- hooks ---------------- */
   function hook(name, fn) {
     var orig = window[name];
@@ -710,6 +882,12 @@
   if (typeof origNavFn === 'function') {
     window.navigate = function (key) {
       try {
+        if (key === 'pos') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'pos'); }); } catch (e) {}
+          return E.pos();
+        }
         if (key === 'salesanalytics') {
           document.body.classList.remove('ex-noside');
           if (curWs) E.sidebar(curWs);
