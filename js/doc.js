@@ -384,7 +384,7 @@
           + '<div class="field"><label>التاريخ</label><input type="text" value="' + esc_(String(qField_(q, ['quotation_date', 'date', 'created_at']) || '—').slice(0, 10)) + '" disabled></div>'
           + '<div class="field"><label>الإجمالي</label><input type="text" value="' + money_(total) + '" disabled></div>'
           + '</div>' },
-        { id: 'docQtItems', html: '<div id="docQtItemsBox">' + DOC.empty_('📋', 'بنود العرض بتتحمّل من دالة العرض نفسها — مش ظاهرة هنا لسه.') + '</div>' },
+        { id: 'docQtItems', html: '<div id="docQtItemsBox">' + DOC.empty_('⏳', 'جاري تحميل بنود العرض...') + '</div>' },
         { id: 'docQtLife', html: '<div class="doc-life">' + ['draft', 'sent', 'accepted', 'converted'].map(function (k, i) {
             var cur = ['draft', 'sent', 'accepted', 'converted'].indexOf(st);
             var on = cur >= 0 && i <= cur;
@@ -401,8 +401,58 @@
           + DOC.empty_('🗒️', 'مفيش جدول نشاط/ملاحظات في القاعدة — مسجّل كبند مطلوب.'))
       + '</div>'
     );
+    loadQuotationItems_(id, total);
   }
   DOC.qtBack_ = function () { DOC.go_('/quotations'); };
+
+  /* ---------- بنود العرض ---------- */
+  function pick_(o, keys) { for (var i = 0; i < keys.length; i++) { if (o && o[keys[i]] != null && o[keys[i]] !== '') return o[keys[i]]; } return ''; }
+  function itemsFrom_(d) {
+    if (!d) return null;
+    var cand = [d.items, d.quotation_items, d.lines, d.rows];
+    for (var i = 0; i < cand.length; i++) { if (Array.isArray(cand[i])) return cand[i]; }
+    return null;
+  }
+  function itemsHtml_(items, head) {
+    if (!items || !items.length) {
+      return DOC.empty_('📋', 'دالة عرض السعر رجّعت العرض من غير بنود — مفيش صفوف أضيف هنا.');
+    }
+    var h = '<table class="ex-tbl"><thead><tr><th>الصنف</th><th class="num">الكمية</th><th class="num">السعر</th>'
+      + '<th class="num">الخصم</th><th class="num">الإجمالي</th></tr></thead><tbody>';
+    var sub = 0, dis = 0, tot = 0;
+    items.forEach(function (it) {
+      var name = pick_(it, ['item_name', 'name', 'description', 'product_name', 'label']);
+      var code = pick_(it, ['item_code', 'code', 'sku', 'variant_code']);
+      var qty = Number(pick_(it, ['qty', 'quantity']) || 0);
+      var price = Number(pick_(it, ['unit_price', 'price', 'rate', 'unitPrice']) || 0);
+      var disc = Number(pick_(it, ['discount', 'discount_amount', 'disc']) || 0);
+      var line = Number(pick_(it, ['line_total', 'total', 'amount', 'net_total']) || (qty * price - disc));
+      sub += qty * price; dis += disc; tot += line;
+      h += '<tr><td><strong>' + esc_(name || code || '—') + '</strong>'
+        + (code && name ? '<div class="doc-code">' + esc_(code) + '</div>' : '') + '</td>'
+        + '<td class="num">' + qty + '</td>'
+        + '<td class="num">' + money_(price) + '</td>'
+        + '<td class="num">' + (disc ? money_(disc) : '—') + '</td>'
+        + '<td class="num">' + money_(line) + '</td></tr>';
+    });
+    h += '</tbody><tfoot><tr><td>الإجماليات · ' + items.length + ' بند</td><td class="num">'
+      + items.reduce(function (a, it) { return a + Number(pick_(it, ['qty', 'quantity']) || 0); }, 0) + '</td>'
+      + '<td class="num">' + money_(sub) + '</td><td class="num">' + (dis ? money_(dis) : '—') + '</td>'
+      + '<td class="num">' + money_(tot || head || 0) + '</td></tr></tfoot></table>';
+    return h;
+  }
+  async function loadQuotationItems_(id, total) {
+    var box = document.getElementById('docQtItemsBox');
+    if (!box) return;
+    try {
+      var r = await rpc_('rpc_quotation_get', { p_quotation_id: id });
+      if (r.error) throw r.error;
+      var items = itemsFrom_(r.data);
+      box.innerHTML = itemsHtml_(items, total);
+    } catch (e) {
+      box.innerHTML = DOC.empty_('🔌', 'تعذّر تحميل البنود: ' + String((e && e.message) || e));
+    }
+  }
 
   /* ---------- ربط الشاشة القديمة بالقالب الجديد ---------- */
   window.renderCustomersPage = renderCustomers_;
@@ -424,6 +474,7 @@
     + '.doc-life{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 0;}'
     + '.doc-life-step{font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid var(--ex-border);color:var(--ex-muted);}'
     + '.doc-life-step.on{border-color:var(--ex-primary);color:var(--ex-primary);background:var(--ex-primary-soft);font-weight:700;}'
-    + '.doc-life-sep{color:var(--ex-muted);font-size:12px;}';
+    + '.doc-life-sep{color:var(--ex-muted);font-size:12px;}'
+    + '.doc-code{font-size:11px;color:var(--ex-muted);margin-top:2px;}';
   document.head.appendChild(st);
 })();
