@@ -207,3 +207,39 @@
 .e15-pos-dlg .r b{color:#1f272e;}
 .e15-pos-dlg .f{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;}
 .e15-toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f272e;color:#fff;padding:10px 16px;border-radius:8px;font-size:12.5px;z-index:400;max-width:90vw;}
+/* Sales Orders (ERPNext v15) */
+.e15-so-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px;}
+.e15-so-kpi{background:#fff;border:1px solid #eef0f2;border-radius:10px;padding:12px 14px;}
+.e15-so-kpi .l{font-size:11.5px;color:#8b9198;margin-bottom:6px;}
+.e15-so-kpi .v{font-size:16px;font-weight:700;color:#1f272e;}
+.e15-so-kpi .s{font-size:11px;color:#9aa1a9;margin-top:4px;}
+.e15-so-bar{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap;}
+.e15-so-bar .chips{display:flex;gap:6px;flex-wrap:wrap;}
+.e15-so-bar .right{margin-inline-start:auto;}
+.e15-so-tab{padding:6px 12px;border-radius:7px;font-size:12px;color:#4b5563;cursor:pointer;background:#f4f5f6;}
+.e15-so-tab:hover{background:#eceef0;}
+.e15-so-tab.on{background:#1f272e;color:#fff;}
+.e15-so-chip{display:inline-block;border-radius:999px;font-size:11px;padding:2px 9px;}
+.e15-bulk{display:flex;align-items:center;gap:8px;background:#f6f7f8;border:1px solid #eef0f2;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:12px;color:#4b5563;}
+.e15-bulk .danger{color:#b3261e;}
+.e15-so-tblwrap{background:#fff;border:1px solid #eef0f2;border-radius:10px;overflow:auto;}
+.e15-so-tbl{width:100%;}
+.e15-so-tbl th{cursor:pointer;user-select:none;font-size:11.5px;color:#4b5563;background:#fafbfc;white-space:nowrap;}
+.e15-so-tbl td{font-size:12px;white-space:nowrap;}
+.e15-so-tbl a.lnk{color:#1f272e;cursor:pointer;text-decoration:none;border-bottom:1px dotted #c9ced4;}
+.e15-prog{display:inline-block;width:56px;height:5px;border-radius:3px;background:#eef0f2;vertical-align:middle;overflow:hidden;margin-inline-end:6px;}
+.e15-prog i{display:block;height:100%;background:#1f272e;}
+.e15-so-tbl .pc{font-size:11px;color:#8b9198;}
+.e15-so-foot{display:flex;align-items:center;justify-content:space-between;padding:10px 2px;font-size:12px;color:#8b9198;}
+.e15-so-foot .pager{display:flex;align-items:center;gap:8px;}
+.e15-so-foot .pager button{border:1px solid #e5e7eb;background:#fff;border-radius:6px;width:26px;height:26px;cursor:pointer;color:#4b5563;font-family:inherit;}
+.e15-so-foot .pager button:disabled{opacity:.45;cursor:default;}
+.e15-drawer-bg{position:fixed;inset:0;background:rgba(15,23,42,.32);display:flex;justify-content:flex-start;z-index:350;}
+.e15-drawer{width:380px;background:#fff;height:100%;display:flex;flex-direction:column;}
+.e15-drawer .dh{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #eef0f2;font-size:13px;font-weight:700;color:#1f272e;}
+.e15-drawer .db{padding:12px 16px;flex:1;overflow:auto;}
+.e15-drawer .db .row{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;padding:7px 0;border-bottom:1px solid #f6f7f8;color:#4b5563;}
+.e15-drawer .db .row b{color:#1f272e;font-weight:600;}
+.e15-drawer .bar{height:6px;border-radius:3px;background:#eef0f2;margin-top:12px;overflow:hidden;}
+.e15-drawer .bar i{display:block;height:100%;background:#1f272e;}
+.e15-drawer .df{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid #eef0f2;}
