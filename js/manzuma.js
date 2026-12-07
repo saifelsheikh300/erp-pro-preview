@@ -474,7 +474,7 @@
         if (/سطح المكتب|Desktop|الرئيسية/.test(t) || !document.querySelector('#app .e15-page')) {
           active = 'desktop'; crumbs = { g: 'لوحة التحكم', n: 'لوحة التحكم' };
           LS.set('mz_active', 'desktop'); LS.set('mz_crumb', crumbs);
-          E.dashboard();
+          E.dashboard(); render();
         }
       } catch (e) {}
     }, 600);
