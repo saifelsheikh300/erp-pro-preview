@@ -518,6 +518,8 @@
     });
     if (modId === 'sales') {
       screens.push({ key: 'salesanalytics', html: '<span class="nav-icon">' + svg_('<path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-4 3 2 5-6"/>') + '</span><span>تحليل المبيعات</span>' });
+      screens.push({ key: 'pricelists', html: '<span class="nav-icon">' + svg_('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/>') + '</span><span>قوائم الأسعار</span>' });
+      screens.push({ key: 'customerstatement', html: '<span class="nav-icon">' + svg_('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h3"/>') + '</span><span>كشف حساب عميل</span>' });
     }
     var subs = screens.map(function (s) {
       return '<div class="nav-item e15-sb-sub" data-key="' + s.key + '" onclick="navigate(\'' + s.key + '\')">' + s.html + '</div>';
@@ -1202,6 +1204,18 @@
           try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'pos'); }); } catch (e) {}
           return E.pos();
         }
+        if (key === 'pricelists') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'pricelists'); }); } catch (e) {}
+          return E.priceLists();
+        }
+        if (key === 'customerstatement') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'customerstatement'); }); } catch (e) {}
+          return E.customerStatement();
+        }
         if (key === 'salesanalytics') {
           document.body.classList.remove('ex-noside');
           if (curWs) E.sidebar(curWs);
@@ -1221,6 +1235,146 @@
     var el = document.getElementById('e15Chart');
     if (el) E.bars(el, monthly_(S.invoices));
   });
+
+  /* ---------------- Price Lists (ERPNext v15: قوائم الأسعار) ---------------- */
+  var PL = { active: 0 };
+  function plSeed_() {
+    if (S.priceLists && S.priceLists.length) return S.priceLists;
+    var base = (typeof PROD !== 'undefined' ? PROD : []).map(function (p) { return { n: p.n, p: p.p }; });
+    S.priceLists = [
+      { name: 'قائمة أسعار البيع القياسية', cur: 'EGP', kind: 'بيع', items: base.map(function (x) { return { n: x.n, p: x.p }; }) },
+      { name: 'قائمة أسعار التجزئة', cur: 'EGP', kind: 'بيع', items: base.map(function (x) { return { n: x.n, p: Math.round(x.p * 1.15) }; }) },
+      { name: 'أسعار الجملة', cur: 'EGP', kind: 'بيع', items: base.map(function (x) { return { n: x.n, p: Math.round(x.p * 0.85) }; }) },
+      { name: 'أسعار الشراء', cur: 'EGP', kind: 'شراء', items: base.map(function (x) { return { n: x.n, p: Math.round(x.p * 0.7) }; }) }
+    ];
+    saveS_(S);
+    return S.priceLists;
+  }
+  E.plPick = function (i) { PL.active = i; E.priceLists(); };
+  E.plSetPrice = function (row, val) {
+    var lists = plSeed_();
+    var v = Number(String(val).replace(/[^\d.]/g, ''));
+    lists[PL.active].items[row].p = isFinite(v) ? v : 0;
+    saveS_(S);
+  };
+  E.plExport = function () {
+    var lists = plSeed_(), l = lists[PL.active];
+    return E.exportSheet('price-list', l.name.slice(0, 31),
+      ['الصنف', 'السعر', 'العملة'],
+      [30, 16, 10],
+      l.items.map(function (it) { return [it.n, Math.round(it.p * 100) / 100, l.cur]; }));
+  };
+  E.priceLists = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var lists = plSeed_();
+    if (PL.active >= lists.length) PL.active = 0;
+    var l = lists[PL.active];
+    box.innerHTML = '<div class="e15-page e15-pl">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'sales\')">المبيعات</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">قوائم الأسعار ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.plExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-ib" onclick="ERP15.priceLists()">' + I.refresh + '</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.plToast()">' + I.plus + 'إضافة قائمة أسعار</button>'
+      + '</div></div>'
+      + '<div class="e15-pl-wrap">'
+      + '<div class="e15-pl-main"><div class="e15-pl-mhead"><span>' + E.esc(l.name) + '</span>'
+      + '<span class="e15-pl-meta">' + E.esc(l.kind) + ' · ' + E.esc(l.cur) + ' · ' + l.items.length + ' صنف</span></div>'
+      + '<div class="e15-so-tblwrap"><table class="e15-tbl e15-pl-tbl"><thead><tr>'
+      + '<th>الصنف</th><th class="num">السعر</th><th class="num">العملة</th></tr></thead><tbody>'
+      + l.items.map(function (it, i) {
+          return '<tr><td>' + E.esc(it.n) + '</td>'
+            + '<td class="num"><input class="e15-pl-in" dir="ltr" value="' + it.p + '" onchange="ERP15.plSetPrice(' + i + ',this.value)"></td>'
+            + '<td class="num">' + E.esc(l.cur) + '</td></tr>';
+        }).join('')
+      + '</tbody></table></div></div>'
+      + '<div class="e15-pl-side">'
+      + '<div class="e15-pl-shead">القوائم</div>'
+      + lists.map(function (x, i) {
+          return '<div class="e15-pl-item' + (i === PL.active ? ' on' : '') + '" onclick="ERP15.plPick(' + i + ')">'
+            + '<b>' + E.esc(x.name) + '</b><span>' + E.esc(x.kind) + ' · ' + x.items.length + ' صنف</span></div>';
+        }).join('')
+      + '</div></div></div>';
+    return true;
+  };
+  E.plToast = function () {
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'إضافة قائمة أسعار جاهزة في النسخة الحقيقية — المعاينة على وضع تجريبي.';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3600);
+  };
+
+  /* ---------------- Customer Statement (ERPNext v15: كشف حساب عميل) ---------------- */
+  var CS = { cust: '', from: '2026-01-01', to: '2026-12-31' };
+  function csRows_(name) {
+    var invs = (S.invoices || []).filter(function (r) { return !name || r.customer === name; });
+    var out = invs.map(function (r) {
+      return { d: r.date, doc: r.no, desc: 'فاتورة مبيعات', debit: E.total(r), credit: r.status === 'paid' ? E.total(r) : 0 };
+    });
+    out.sort(function (a, b) { return String(a.d).localeCompare(String(b.d)); });
+    var run = 0;
+    out.forEach(function (r) { run += r.debit - r.credit; r.bal = run; });
+    return out;
+  }
+  E.csSet = function (k, v) {
+    if (k === 'from' || k === 'to') {
+      var m = String(v).match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+      if (!m) return;
+      v = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+    }
+    CS[k] = v; E.customerStatement();
+  };
+  E.csExport = function () {
+    var rows = csRows_(CS.cust);
+    return E.exportSheet('customer-statement', 'كشف حساب',
+      ['التاريخ', 'المستند', 'الوصف', 'مدين', 'دائن', 'الرصيد'],
+      [14, 20, 24, 16, 16, 16],
+      rows.map(function (r) { return [E.date(r.d), r.doc, r.desc, Math.round(r.debit * 100) / 100, Math.round(r.credit * 100) / 100, Math.round(r.bal * 100) / 100]; }));
+  };
+  E.customerStatement = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var custs = (S.customers || []).map(function (c) { return c.name; });
+    if (!custs.length) custs = ['شركة النيل للتجارة'];
+    if (!CS.cust) CS.cust = custs[0];
+    var rows = csRows_(CS.cust);
+    var debit = rows.reduce(function (s, r) { return s + r.debit; }, 0);
+    var credit = rows.reduce(function (s, r) { return s + r.credit; }, 0);
+    var opts = custs.map(function (n) { return '<option' + (n === CS.cust ? ' selected' : '') + '>' + E.esc(n) + '</option>'; }).join('');
+    box.innerHTML = '<div class="e15-page e15-cs">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'sales\')">المبيعات</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">كشف حساب عميل ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.csExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-btn" onclick="window.print()">طباعة</button>'
+      + '<button class="e15-ib" onclick="ERP15.customerStatement()">' + I.refresh + '</button>'
+      + '</div></div>'
+      + '<div class="e15-cs-head"><div class="e15-cs-party"><div class="n">' + E.esc(CS.cust) + '</div>'
+      + '<div class="s">كشف حساب من ' + E.date(CS.from) + ' إلى ' + E.date(CS.to) + '</div></div>'
+      + '<div class="e15-cs-tot"><div class="r"><span>إجمالي مدين</span><b>' + E.money(debit) + '</b></div>'
+      + '<div class="r"><span>إجمالي دائن</span><b>' + E.money(credit) + '</b></div>'
+      + '<div class="r big"><span>الرصيد</span><b>' + E.money(debit - credit) + '</b></div></div></div>'
+      + '<div class="e15-sa-filters">'
+      + '<span class="e15-sa-f"><label>العميل</label><select class="e15-pill" onchange="ERP15.csSet(\'cust\',this.value)">' + opts + '</select></span>'
+      + '<input class="e15-pill" value="' + E.date(CS.from) + '" onchange="ERP15.csSet(\'from\',this.value)">'
+      + '<input class="e15-pill" value="' + E.date(CS.to) + '" onchange="ERP15.csSet(\'to\',this.value)">'
+      + '</div>'
+      + '<div class="e15-so-tblwrap"><table class="e15-tbl e15-cs-tbl"><thead><tr>'
+      + '<th>التاريخ</th><th>المستند</th><th>الوصف</th><th class="num">مدين</th><th class="num">دائن</th><th class="num">الرصيد</th>'
+      + '</tr></thead><tbody>'
+      + (rows.length ? rows.map(function (r) {
+          return '<tr><td>' + E.date(r.d) + '</td><td>' + E.esc(r.doc) + '</td><td>' + E.esc(r.desc) + '</td>'
+            + '<td class="num">' + (r.debit ? E.money(r.debit) : '') + '</td>'
+            + '<td class="num">' + (r.credit ? E.money(r.credit) : '') + '</td>'
+            + '<td class="num">' + E.money(r.bal) + '</td></tr>';
+        }).join('') : '<tr><td colspan="6" class="e15-cs-empty">لا توجد حركات في الفترة المحددة</td></tr>')
+      + '</tbody><tfoot><tr><td colspan="3">الإجمالي</td><td class="num">' + E.money(debit) + '</td>'
+      + '<td class="num">' + E.money(credit) + '</td><td class="num">' + E.money(debit - credit) + '</td></tr></tfoot></table></div>'
+      + '</div>';
+    return true;
+  };
 
   /* ---------------- emoji -> line SVG icons + required asterisk ---------------- */
   function svg_(d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; }
