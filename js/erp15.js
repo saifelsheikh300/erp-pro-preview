@@ -1222,6 +1222,24 @@
           try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'pos'); }); } catch (e) {}
           return E.pos();
         }
+        if (key === 'openingbalances') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'openingbalances'); }); } catch (e) {}
+          return E.openingBalances();
+        }
+        if (key === 'periods') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'periods'); }); } catch (e) {}
+          return E.periods();
+        }
+        if (key === 'treasury') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'treasury'); }); } catch (e) {}
+          return E.treasury();
+        }
         if (key === 'accounts') {
           document.body.classList.remove('ex-noside');
           if (curWs) E.sidebar(curWs);
@@ -2329,6 +2347,196 @@
       + (r.status === 'ordered' || r.status === 'partial'
           ? '<button class="e15-btn primary" onclick="ERP15.closeModal();ERP15.poReceive(\'' + r.id + '\')">تسجيل استلام كامل</button>' : '')
       + '<button class="e15-btn" onclick="ERP15.closeModal()">إغلاق</button></div>');
+  };
+
+  /* ---------------- Opening balances (ERPNext v15: أرصدة أول المدة) ---------------- */
+  function obSeed_() {
+    if (S.openingBal && S.openingBal.length) return S.openingBal;
+    S.openingBal = [
+      { id: 'a111', n: 'النقدية بالخزينة', d: 120000, c: 0 },
+      { id: 'a112', n: 'البنك الأهلي — حساب جاري', d: 500000, c: 0 },
+      { id: 'a113', n: 'العملاء (المدينون)', d: 380000, c: 0 },
+      { id: 'a114', n: 'المخزون', d: 300000, c: 0 },
+      { id: 'a121', n: 'أثاث ومعدات', d: 260000, c: 0 },
+      { id: 'l11', n: 'الموردون (الدائنون)', d: 0, c: 160000 },
+      { id: 'e11', n: 'رأس المال', d: 0, c: 900000 }
+    ];
+    saveS_(S);
+    return S.openingBal;
+  }
+  E.obSet = function (i, side, v) {
+    var rows = obSeed_();
+    var n = Number(String(v).replace(/[^\d.]/g, ''));
+    rows[i][side] = isFinite(n) ? n : 0;
+    if (side === 'd' && n > 0) rows[i].c = 0;
+    if (side === 'c' && n > 0) rows[i].d = 0;
+    saveS_(S);
+    E.openingBalances();
+  };
+  E.obPost = function () {
+    var rows = obSeed_();
+    var d = rows.reduce(function (s, r) { return s + r.d; }, 0);
+    var c = rows.reduce(function (s, r) { return s + r.c; }, 0);
+    if (Math.round(d) !== Math.round(c)) {
+      E.modal_('تعذّر الترحيل',
+        '<div class="e15-ob-warn">الأرصدة غير متوازنة بفرق ' + E.money(Math.abs(d - c)) + '. لازم المدين يساوي الدائن قبل الترحيل.</div>'
+        + '<div class="e15-mo-actions"><button class="e15-btn" onclick="ERP15.closeModal()">تمام</button></div>');
+      return;
+    }
+    S.openingPosted = true;
+    saveS_(S);
+    E.openingBalances();
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'تم ترحيل أرصدة أول المدة (وضع تجريبي).';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
+  };
+  E.openingBalances = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var rows = obSeed_();
+    var d = rows.reduce(function (s, r) { return s + r.d; }, 0);
+    var c = rows.reduce(function (s, r) { return s + r.c; }, 0);
+    var ok = Math.round(d) === Math.round(c);
+    box.innerHTML = '<div class="e15-page e15-ob">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'accounting\')">المحاسبة</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">أرصدة أول المدة ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.obExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.obPost()">ترحيل الأرصدة</button>'
+      + '</div></div>'
+      + '<div class="e15-ob-note">الفترة: 01-01-2026 · ' + (S.openingPosted ? '<b class="ok">تم الترحيل</b>' : 'لم يتم الترحيل بعد') + '</div>'
+      + '<div class="e15-so-tblwrap"><table class="e15-tbl e15-ob-tbl"><thead><tr>'
+      + '<th>الحساب</th><th class="num">مدين</th><th class="num">دائن</th></tr></thead><tbody>'
+      + rows.map(function (r, i) {
+          return '<tr><td>' + E.esc(r.n) + '</td>'
+            + '<td class="num"><input class="e15-ob-in" dir="ltr" value="' + (r.d || '') + '" onchange="ERP15.obSet(' + i + ',\'d\',this.value)"></td>'
+            + '<td class="num"><input class="e15-ob-in" dir="ltr" value="' + (r.c || '') + '" onchange="ERP15.obSet(' + i + ',\'c\',this.value)"></td></tr>';
+        }).join('')
+      + '</tbody><tfoot><tr><td>الإجمالي</td><td class="num">' + E.money(d) + '</td><td class="num">' + E.money(c) + '</td></tr></tfoot></table></div>'
+      + '<div class="e15-ob-check ' + (ok ? 'ok' : 'bad') + '">' + (ok ? 'الأرصدة متوازنة — جاهزة للترحيل' : 'غير متوازنة بفرق ' + E.money(Math.abs(d - c))) + '</div>'
+      + '</div>';
+    return true;
+  };
+  E.obExport = function () {
+    var rows = obSeed_();
+    return E.exportSheet('opening-balances', 'أرصدة أول المدة', ['الحساب', 'مدين', 'دائن'], [34, 16, 16],
+      rows.map(function (r) { return [r.n, Math.round(r.d * 100) / 100, Math.round(r.c * 100) / 100]; }));
+  };
+
+  /* ---------------- Accounting periods (ERPNext v15: قفل الفترات) ---------------- */
+  function perSeed_() {
+    if (S.periods && S.periods.length) return S.periods;
+    S.periods = [
+      { id: 'p1', n: 'يناير 2026', from: '2026-01-01', to: '2026-01-31', locked: true },
+      { id: 'p2', n: 'فبراير 2026', from: '2026-02-01', to: '2026-02-28', locked: true },
+      { id: 'p3', n: 'مارس 2026', from: '2026-03-01', to: '2026-03-31', locked: false },
+      { id: 'p4', n: 'أبريل 2026', from: '2026-04-01', to: '2026-04-30', locked: false },
+      { id: 'p5', n: 'مايو 2026', from: '2026-05-01', to: '2026-05-31', locked: false }
+    ];
+    saveS_(S);
+    return S.periods;
+  }
+  E.perToggle = function (id) {
+    var p = perSeed_().filter(function (x) { return x.id === id; })[0];
+    if (!p) return;
+    p.locked = !p.locked;
+    saveS_(S);
+    E.periods();
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = (p.locked ? 'تم قفل ' : 'تم فتح ') + p.n + ' (وضع تجريبي).';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
+  };
+  E.periods = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var list = perSeed_();
+    var locked = list.filter(function (p) { return p.locked; }).length;
+    box.innerHTML = '<div class="e15-page e15-per">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'accounting\')">المحاسبة</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">قفل الفترات المحاسبية ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions"><button class="e15-ib" onclick="ERP15.periods()">' + I.refresh + '</button></div></div>'
+      + '<div class="e15-per-sum"><span>' + locked + ' فترة مقفولة من ' + list.length + '</span>'
+      + '<span class="hint">الفترة المقفولة بتمنع أي قيد أو تعديل جواها</span></div>'
+      + '<div class="e15-per-list">'
+      + list.map(function (p) {
+          return '<div class="e15-per-row' + (p.locked ? ' locked' : '') + '">'
+            + '<div class="ic">' + svg_(p.locked ? '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>' : '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7-2.6"/>') + '</div>'
+            + '<div class="l"><div class="n">' + E.esc(p.n) + '</div>'
+            + '<div class="d">' + E.date(p.from) + ' — ' + E.date(p.to) + '</div></div>'
+            + '<div class="st">' + (p.locked ? 'مقفولة' : 'مفتوحة') + '</div>'
+            + '<button onclick="ERP15.perToggle(\'' + p.id + '\')">' + (p.locked ? 'فتح الفترة' : 'قفل الفترة') + '</button></div>';
+        }).join('')
+      + '</div></div>';
+    return true;
+  };
+
+  /* ---------------- Treasury (ERPNext v15: الخزنة والبنوك) ---------------- */
+  function trSeed_() {
+    if (S.treasury && S.treasury.length) return S.treasury;
+    S.treasury = [
+      { id: 't1', n: 'خزينة المعرض', kind: 'خزنة', acc: 'النقدية بالخزينة', bal: 128400 },
+      { id: 't2', n: 'البنك الأهلي — جاري', kind: 'بنك', acc: 'البنك الأهلي — حساب جاري', bal: 520000 },
+      { id: 't3', n: 'بنك مصر — توفير', kind: 'بنك', acc: 'بنك مصر', bal: 84000 }
+    ];
+    S.treasuryMoves = S.treasuryMoves || [
+      { d: '2026-03-02', n: 'خزينة المعرض', t: 'in', amt: 25000, ref: 'تحصيل من عميل' },
+      { d: '2026-03-05', n: 'البنك الأهلي — جاري', t: 'out', amt: 12000, ref: 'سداد مورد' },
+      { d: '2026-03-08', n: 'خزينة المعرض', t: 'out', amt: 3800, ref: 'مصروف صيانة' },
+      { d: '2026-03-11', n: 'البنك الأهلي — جاري', t: 'in', amt: 64000, ref: 'تحصيل شيك' }
+    ];
+    saveS_(S);
+    return S.treasury;
+  }
+  E.treasury = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var list = trSeed_();
+    var moves = S.treasuryMoves || [];
+    var total = list.reduce(function (s, t) { return s + t.bal; }, 0);
+    box.innerHTML = '<div class="e15-page e15-tr">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'accounting\')">المحاسبة</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">الخزنة والبنوك ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.trExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-ib" onclick="ERP15.treasury()">' + I.refresh + '</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.trNew()">' + I.plus + 'حساب خزنة/بنك</button>'
+      + '</div></div>'
+      + '<div class="e15-tr-cards">'
+      + list.map(function (t) {
+          return '<div class="e15-tr-card"><div class="k">' + E.esc(t.kind) + '</div>'
+            + '<div class="n">' + E.esc(t.n) + '</div>'
+            + '<div class="b">' + E.money(t.bal) + '</div>'
+            + '<div class="a">' + E.esc(t.acc) + '</div></div>';
+        }).join('')
+      + '<div class="e15-tr-card tot"><div class="k">الإجمالي</div><div class="n">كل الحسابات</div>'
+      + '<div class="b">' + E.money(total) + '</div><div class="a">' + list.length + ' حساب</div></div>'
+      + '</div>'
+      + '<div class="e15-mo-sec">آخر الحركات</div>'
+      + '<div class="e15-so-tblwrap"><table class="e15-tbl e15-tr-tbl"><thead><tr>'
+      + '<th>التاريخ</th><th>الحساب</th><th>البيان</th><th class="num">وارد</th><th class="num">صادر</th></tr></thead><tbody>'
+      + moves.map(function (m) {
+          return '<tr><td>' + E.date(m.d) + '</td><td>' + E.esc(m.n) + '</td><td>' + E.esc(m.ref) + '</td>'
+            + '<td class="num in">' + (m.t === 'in' ? E.money(m.amt) : '') + '</td>'
+            + '<td class="num out">' + (m.t === 'out' ? E.money(m.amt) : '') + '</td></tr>';
+        }).join('')
+      + '</tbody></table></div></div>';
+    return true;
+  };
+  E.trExport = function () {
+    var list = trSeed_();
+    return E.exportSheet('treasury', 'الخزنة والبنوك', ['الحساب', 'النوع', 'الحساب المحاسبي', 'الرصيد'], [26, 12, 30, 18],
+      list.map(function (t) { return [t.n, t.kind, t.acc, Math.round(t.bal * 100) / 100]; }));
+  };
+  E.trNew = function () {
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'إضافة حساب خزنة أو بنك متاحة في النسخة الحقيقية — المعاينة على وضع تجريبي.';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
   };
 
   /* ---------------- emoji -> line SVG icons + required asterisk ---------------- */
