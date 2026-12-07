@@ -1797,8 +1797,13 @@
   E.stockBalance = function () {
     var box = document.getElementById('content');
     if (!box) return false;
-    var whs = S.stockWarehouses || ['المخزن الرئيسي'];
     var all = stkSeed_(), rows = stkRows_();
+    var need = (all[0] && all[0].qty) ? all[0].qty.length : 3;
+    var whs = S.stockWarehouses;
+    if (!whs || whs.length !== need) {
+      whs = ['المخزن الرئيسي', 'فرع مدينة نصر', 'فرع المعادي'].slice(0, need);
+      S.stockWarehouses = whs; saveS_(S);
+    }
     var value = all.reduce(function (s, r) { return s + stkTotal_(r) * r.p; }, 0);
     var lowCount = all.filter(function (r) { return stkTotal_(r) < r.reorder; }).length;
     var units = all.reduce(function (s, r) { return s + stkTotal_(r); }, 0);
