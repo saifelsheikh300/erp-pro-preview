@@ -783,7 +783,7 @@
     if (!d) return '—';
     var x = new Date(d); if (isNaN(x.getTime())) return String(d);
     var p = function (k) { return (k < 10 ? '0' : '') + k; };
-    return p(x.getDate()) + '-' + p(x.getMonth() + 1) + '-' + x.getFullYear();
+    return '<span dir="ltr" class="dt">' + p(x.getDate()) + '-' + p(x.getMonth() + 1) + '-' + x.getFullYear() + '</span>';
   }
   function qrBox_() {
     return '<div class="mz-qr"><div class="mz-qr__box"><svg viewBox="0 0 29 29" aria-hidden="true">'
