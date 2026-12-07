@@ -22,7 +22,11 @@
       warnBg: 'rgba(248,113,113,.14)', warnFg: '#f87171', warnBd: 'rgba(248,113,113,.3)',
       draftBg: 'rgba(148,163,184,.16)', draftFg: '#cbd5e1', draftBd: 'rgba(148,163,184,.3)',
       navLabel: 'rgba(255,255,255,.55)', tileBg: 'rgba(255,255,255,.03)', tileHover: 'rgba(255,255,255,.07)',
-      primary: '#e0636d', primaryHover: '#ef7580', primarySoft: 'rgba(221,91,100,.16)'
+      primary: '#e0636d', primaryHover: '#ef7580', primarySoft: 'rgba(221,91,100,.16)',
+      infoBg: 'rgba(96,165,250,.14)', infoFg: '#93c5fd', infoBd: 'rgba(96,165,250,.35)',
+      convBg: 'rgba(45,212,191,.14)', convFg: '#5eead4', convBd: 'rgba(45,212,191,.35)',
+      mutedBg: 'rgba(148,163,184,.22)', mutedFg: '#94a3b8', mutedBd: 'rgba(148,163,184,.4)',
+      faintBg: 'rgba(248,113,113,.1)', faintFg: '#fca5a5', faintBd: 'rgba(248,113,113,.25)'
     },
     light: {
       panel: '#ffffff', panelSolid: '#ffffff',
@@ -35,7 +39,11 @@
       warnBg: '#fef2f2', warnFg: '#b91c1c', warnBd: '#fecaca',
       draftBg: '#f3f4f6', draftFg: '#4b5563', draftBd: '#e5e7eb',
       navLabel: '#4b5563', tileBg: '#ffffff', tileHover: '#f7f9fc',
-      primary: '#dd5b64', primaryHover: '#c94a54', primarySoft: '#fdf3f4'
+      primary: '#dd5b64', primaryHover: '#c94a54', primarySoft: '#fdf3f4',
+      infoBg: '#eff6ff', infoFg: '#1d4ed8', infoBd: '#bfdbfe',
+      convBg: '#ecfdfa', convFg: '#0f766e', convBd: '#99f6e4',
+      mutedBg: '#f3f4f6', mutedFg: '#4b5563', mutedBd: '#d1d5db',
+      faintBg: '#fff1f2', faintFg: '#9f1239', faintBd: '#fecdd3'
     }
   };
   function vars_(p) {
@@ -82,7 +90,7 @@
     + '.ex-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid transparent!important;box-shadow:none!important;line-height:1.6;}'
     + '.ex-pill.ok{background:var(--ex-okBg)!important;color:var(--ex-okFg)!important;border-color:var(--ex-okBd)!important;}'
     + '.ex-pill.warn{background:var(--ex-warnBg)!important;color:var(--ex-warnFg)!important;border-color:var(--ex-warnBd)!important;}'
-    + '.ex-pill.draft{background:var(--ex-draftBg)!important;color:var(--ex-draftFg)!important;border-color:var(--ex-draftBd)!important;}'
+    + '.ex-pill.draft{background:var(--ex-draftBg)!important;color:var(--ex-draftFg)!important;border-color:var(--ex-draftBd)!important;}.ex-pill.info{background:var(--ex-infoBg)!important;color:var(--ex-infoFg)!important;border-color:var(--ex-infoBd)!important;}.ex-pill.conv{background:var(--ex-convBg)!important;color:var(--ex-convFg)!important;border-color:var(--ex-convBd)!important;}.ex-pill.muted{background:var(--ex-mutedBg)!important;color:var(--ex-mutedFg)!important;border-color:var(--ex-mutedBd)!important;}.ex-pill.faint{background:var(--ex-faintBg)!important;color:var(--ex-faintFg)!important;border-color:var(--ex-faintBd)!important;}'
     // ===== شريط الصفحات =====
     + '.ex-pager{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 2px;font-size:12px;}'
     + '.ex-pager .sp{color:var(--ex-muted);}'
@@ -355,9 +363,29 @@
   } catch (e) {}
   [500, 1500, 3000].forEach(function (ms) { setTimeout(applyThemePref_, ms); });
 
+  // ---------- بند عروض الأسعار في الشريط الجانبي (من غير لمس app.js) ----------
+  try {
+    if (typeof NAV_GROUPS !== 'undefined') {
+      var grp_ = null;
+      NAV_GROUPS.forEach(function (g) { if (g.label === 'العمليات') grp_ = g; });
+      if (grp_ && !grp_.items.some(function (i) { return i.key === 'quotations'; })) {
+        var at_ = -1;
+        grp_.items.forEach(function (i, ix) { if (i.key === 'orders') at_ = ix; });
+        grp_.items.splice(at_ < 0 ? grp_.items.length : at_, 0, { key: 'quotations', label: 'عروض الأسعار', icon: '🧾', module: 'Sales' });
+      }
+    }
+  } catch (e) {}
+
   var origNav = window.navigate;
   window.navigate = function (key) {
     try { window.__exPage_ = key; } catch (e) {}
+    if (key === 'quotations' && typeof window.renderQuotationsPage === 'function') {
+      try { sessionStorage.setItem('lastPage_', 'quotations'); } catch (e) {}
+      try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.dataset.key === 'quotations'); }); } catch (e) {}
+      window.renderQuotationsPage();
+      try { refreshHeaderMeta_(); } catch (e) {}
+      return;
+    }
     if (key === 'desktop') {
       deskModule = null;
       try { state.currentPage = 'desktop'; } catch (e) {}

@@ -21,15 +21,15 @@
   DOC.STATUS = {
     // sales / invoices / purchase_orders — doc_status (القيد بيسمح بـ6، المكتوب فعلاً posted/voided)
     doc: { draft: ['مسودة', 'draft'], sent: ['مُرسل', 'info'], accepted: ['مقبول', 'ok'],
-           cancelled: ['ملغي', 'warn'], posted: ['مرحّل', 'ok'], voided: ['ملغي (إلغاء)', 'warn'] },
+           cancelled: ['ملغي', 'faint'], posted: ['مرحّل', 'ok'], voided: ['ملغي (إلغاء)', 'faint'] },
     // sales_orders.status
     order: { 'محجوز': ['محجوز', 'draft'], 'مفوتر': ['مفوتر', 'ok'], 'ملغي': ['ملغي', 'warn'] },
     // delivery_notes.status
     delivery: { 'جاهز': ['جاهز', 'draft'], 'تم التسليم': ['تم التسليم', 'ok'], 'ملغي': ['ملغي', 'warn'] },
     // quotations.status
     quotation: { draft: ['مسودة', 'draft'], sent: ['مُرسل', 'info'], accepted: ['مقبول', 'ok'],
-                 rejected: ['مرفوض', 'warn'], expired: ['منتهي', 'warn'], converted: ['تحوّل لأوردر', 'ok'],
-                 cancelled: ['ملغي', 'warn'] },
+                 rejected: ['مرفوض', 'warn'], expired: ['منتهي', 'muted'], converted: ['تحوّل لأوردر', 'conv'],
+                 cancelled: ['ملغي', 'faint'] },
     // purchase_requests.status
     request: { 'بانتظار الاعتماد': ['بانتظار الاعتماد', 'draft'], 'معتمد': ['معتمد', 'ok'], 'مرفوض': ['مرفوض', 'warn'] },
     // stocktake_sessions.status
@@ -191,7 +191,8 @@
     setPageMeta_('العملاء', 'قايمة العملاء وأرصدتهم');
     setContent_(DOC.head_({
       title: '👥 العملاء', sub: cu.loaded ? cuFiltered_().length + ' عميل' : 'جاري التحميل',
-      actions: '<button class="ex-btn" onclick="DOC.cuReload_()">🔄 تحديث</button>'
+      actions: '<button class="ex-btn primary" disabled title="الإنشاء على لايف مقفول لحد موافقة سيف">＋ جديد</button>'
+        + '<button class="ex-btn" onclick="DOC.cuReload_()">🔄 تحديث</button>'
     })
       + '<div class="ex-bar"><span class="ex-lbl">بحث</span>'
       + '<input type="text" id="docCuSearch" placeholder="اسم العميل أو التليفون" value="' + esc_(cu.q) + '" oninput="DOC.cuSearch_(this.value)" style="width:260px;max-width:260px;">'
@@ -347,7 +348,8 @@
     }).join('');
     setContent_(DOC.head_({
       title: '🧾 عروض الأسعار', sub: qt.loaded ? qRows_().length + ' عرض' : 'جاري التحميل',
-      actions: '<button class="ex-btn" onclick="DOC.qtReload_()">🔄 تحديث</button>'
+      actions: '<button class="ex-btn primary" disabled title="الإنشاء على لايف مقفول لحد موافقة سيف">＋ جديد</button>'
+        + '<button class="ex-btn" onclick="DOC.qtReload_()">🔄 تحديث</button>'
     })
       + '<div class="ex-bar"><span class="ex-lbl">الحالة</span><select onchange="DOC.qtFilter_(this.value)">' + opts + '</select></div>'
       + '<div id="docQtBox" class="doc-panel">' + qTable_() + '</div>');
