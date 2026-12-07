@@ -1,0 +1,264 @@
+/* doc.js — قالب المستند المشترك (ERPNext-style)
+   مسار ليستة + مسار فورم منفصلين، هيدر بحالة، تابات، شريط إجراءات، لوحة مستندات مرتبطة وسجل.
+   كل الألوان من متغيرات --ex-* (PAL في ui.js) — الثيم بيتغيّر من مكان واحد. */
+(function () {
+  var DOC = window.DOC = window.DOC || {};
+
+  function esc_(v) { return (typeof escapeHtml_ === 'function') ? escapeHtml_(v) : String(v == null ? '' : v); }
+  function money_(v) { if (typeof fmtNum_ === 'function') return fmtNum_(v); return (Number(v) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+  function setContent_(h) { var c = document.getElementById('content'); if (c) c.innerHTML = h; }
+  function rpc_(n, p) { return supabaseClient.rpc(n, p); }
+  function toast_(m, t) { if (typeof showToast_ === 'function') showToast_(m, t || 'success'); }
+  function errToast_(e) { if (typeof showErrorToast_ === 'function') showErrorToast_(e); else toast_(String((e && e.message) || e), 'error'); }
+  function setPageMeta_(t, s) {
+    var a = document.getElementById('pageTitle'); if (a) a.textContent = t;
+    var b = document.getElementById('pageSubtitle'); if (b) b.textContent = s;
+  }
+
+  /* ---------- خريطة الحالات ----------
+     القيم دي مقروءة من الدوال والشاشات الموجودة (rpc_* بترجّع status كنص).
+     مبدئية لحد ما يوصل جدول الحالات الرسمي من الداتابيز، وبعدها تتحدّث من مكان واحد هنا. */
+  DOC.STATUS = {
+    order: {
+      pending: ['في الانتظار', 'draft'], confirmed: ['مؤكد', 'ok'], shipped: ['تم الشحن', 'info'],
+      delivered: ['تم التسليم', 'ok'], closed: ['مقفول', 'draft'], cancelled: ['ملغي', 'warn']
+    },
+    invoice: { draft: ['مسودة', 'draft'], posted: ['مرحّلة', 'ok'], voided: ['ملغية', 'warn'] },
+    customer: { new: ['جديد', 'draft'], saved: ['محفوظ', 'ok'], over: ['فوق حد الائتمان', 'warn'] },
+    sale: { 'مكتملة': ['مكتملة', 'ok'], 'مرتجع جزئي': ['مرتجع جزئي', 'warn'], 'مرتجع كلي': ['مرتجع كلي', 'warn'] }
+  };
+  DOC.pill = function (kind, key) {
+    var m = (DOC.STATUS[kind] || {})[key];
+    if (!m) return '<span class="ex-pill draft">' + esc_(key || '—') + '</span>';
+    return '<span class="ex-pill ' + m[1] + '">' + esc_(m[0]) + '</span>';
+  };
+
+  /* ---------- قطع القالب ---------- */
+  DOC.head_ = function (o) {
+    return '<div class="ex-head"><div><div class="ex-ttl">' + esc_(o.title) + '</div>'
+      + '<div class="ex-sub">' + esc_(o.sub || '') + '</div></div>'
+      + '<div class="ex-actions">' + (o.actions || '') + '</div></div>';
+  };
+  DOC.docHead_ = function (o) {
+    return '<div class="ex-form-head">'
+      + '<button class="ex-btn" onclick="' + (o.back || 'DOC.back_()') + '">‹ رجوع للقايمة</button>'
+      + '<div class="ex-doc">' + esc_(o.docNo || '') + '</div>'
+      + (o.status || '')
+      + '<div class="ex-sub" style="margin-inline-start:auto;">' + esc_(o.meta || '') + '</div>'
+      + '</div>';
+  };
+  DOC.tabs_ = function (tabs) {
+    return '<div class="ex-tabs">' + tabs.map(function (t, i) {
+      return '<button class="ex-tab' + (i === 0 ? ' active' : '') + '" onclick="exTabs_(this,\'' + t.id + '\')">' + esc_(t.label) + '</button>';
+    }).join('') + '</div>';
+  };
+  DOC.panes_ = function (panes) {
+    return panes.map(function (p, i) {
+      return '<div id="' + p.id + '" class="ex-pane' + (i === 0 ? ' active' : '') + '">' + p.html + '</div>';
+    }).join('');
+  };
+  DOC.foot_ = function (buttons) {
+    return '<div class="ex-form-foot">' + buttons.map(function (b) {
+      return '<button class="ex-btn' + (b.primary ? ' primary' : '') + '"'
+        + (b.disabled ? ' disabled title="' + esc_(b.title || '') + '"' : '')
+        + (b.onclick ? ' onclick="' + b.onclick + '"' : '') + '>' + esc_(b.label) + '</button>';
+    }).join('') + '</div>';
+  };
+  DOC.side_ = function (title, html) {
+    return '<div class="doc-side"><div class="doc-side-h">' + esc_(title) + '</div>' + html + '</div>';
+  };
+  DOC.empty_ = function (icon, text) {
+    return '<div class="doc-empty"><div class="doc-empty-ico">' + icon + '</div><div>' + esc_(text) + '</div></div>';
+  };
+  DOC.kv_ = function (pairs) {
+    return '<div class="ex-kv">' + pairs.map(function (p) {
+      return '<div class="k">' + esc_(p[0]) + '</div><div>' + (p[2] ? p[1] : esc_(p[1])) + '</div>';
+    }).join('') + '</div>';
+  };
+
+  /* ---------- التوجيه ---------- */
+  DOC.go_ = function (route) {
+    if (location.hash !== '#' + route) location.hash = '#' + route;
+    DOC.render_();
+  };
+  DOC.route_ = function () {
+    var h = (location.hash || '').replace(/^#/, '');
+    if (h.indexOf('/customers') === 0) return { name: 'customers', id: h.split('/')[2] || null };
+    return null;
+  };
+  DOC.render_ = function () {
+    var r = DOC.route_();
+    if (!r) return;
+    if (r.name === 'customers') { if (r.id) openCustomer_(r.id); else renderCustomers_(); }
+  };
+  window.DOC = DOC;
+
+  /* ---------- عملاء: ليستة ---------- */
+  var cu = { rows: [], q: '', loaded: false };
+
+  async function loadCustomers_(force) {
+    if (cu.loaded && !force) return cu.rows;
+    var r = await rpc_('rpc_customers_list', { p_search: null, p_page: 1, p_size: 200 });
+    if (r.error) throw r.error;
+    cu.rows = (r.data && r.data.rows) || [];
+    cu.loaded = true;
+    return cu.rows;
+  }
+  function cuFiltered_() {
+    var q = (cu.q || '').trim().toLowerCase();
+    if (!q) return cu.rows;
+    return cu.rows.filter(function (c) {
+      return String(c.name || '').toLowerCase().indexOf(q) >= 0 || String(c.phone || '').indexOf(q) >= 0;
+    });
+  }
+  function cuTable_() {
+    var rows = cuFiltered_();
+    if (!rows.length) return DOC.empty_('👥', cu.q ? 'مفيش عميل مطابق للبحث' : 'مفيش عملاء مسجّلين بعد');
+    var h = '<table class="ex-tbl"><thead><tr><th>العميل</th><th>التليفون</th><th class="num">الرصيد</th>'
+      + '<th class="num">إجمالي المشتريات</th><th class="num">حد الائتمان</th><th>الحالة</th></tr></thead><tbody>';
+    var sumBal = 0;
+    rows.forEach(function (c) {
+      var bal = Number(c.balance) || 0, lim = Number(c.creditLimit) || 0;
+      sumBal += bal;
+      var over = lim > 0 && bal > lim;
+      h += '<tr style="cursor:pointer;" onclick="DOC.go_(\'/customers/' + esc_(c.id) + '\')">'
+        + '<td><strong>' + esc_(c.name || '—') + '</strong></td>'
+        + '<td>' + esc_(c.phone || '—') + '</td>'
+        + '<td class="num">' + money_(bal) + '</td>'
+        + '<td class="num">' + money_(c.totalPurchases) + '</td>'
+        + '<td class="num">' + (lim > 0 ? money_(lim) : 'بدون حد') + '</td>'
+        + '<td>' + DOC.pill('customer', over ? 'over' : 'saved') + '</td></tr>';
+    });
+    h += '</tbody><tfoot><tr><td>الإجمالي · ' + rows.length + ' عميل</td><td></td>'
+      + '<td class="num">' + money_(sumBal) + '</td><td colspan="3"></td></tr></tfoot></table>';
+    return h;
+  }
+  function renderCustomers_() {
+    setPageMeta_('العملاء', 'قايمة العملاء وأرصدتهم');
+    setContent_(DOC.head_({
+      title: '👥 العملاء', sub: cu.loaded ? cuFiltered_().length + ' عميل' : 'جاري التحميل',
+      actions: '<button class="ex-btn" onclick="DOC.cuReload_()">🔄 تحديث</button>'
+    })
+      + '<div class="ex-bar"><span class="ex-lbl">بحث</span>'
+      + '<input type="text" id="docCuSearch" placeholder="اسم العميل أو التليفون" value="' + esc_(cu.q) + '" oninput="DOC.cuSearch_(this.value)" style="width:260px;max-width:260px;">'
+      + '</div>'
+      + '<div id="docCuBox" class="doc-panel">' + cuTable_() + '</div>');
+    if (!cu.loaded) {
+      loadCustomers_(true).then(function () {
+        var box = document.getElementById('docCuBox'); if (box) box.innerHTML = cuTable_();
+        var sub = document.querySelector('#content .ex-sub'); if (sub) sub.textContent = cuFiltered_().length + ' عميل';
+      }).catch(errToast_);
+    }
+  }
+  DOC.cuSearch_ = function (v) {
+    cu.q = v || '';
+    var box = document.getElementById('docCuBox'); if (box) box.innerHTML = cuTable_();
+  };
+  DOC.cuReload_ = function () { cu.loaded = false; renderCustomers_(); };
+  DOC.back_ = function () { DOC.go_('/customers'); };
+
+  /* ---------- عملاء: فورم ---------- */
+  var cur = { id: null, row: null };
+  async function openCustomer_(id) {
+    cur.id = id;
+    try {
+      if (!cu.loaded) await loadCustomers_(true);
+      cur.row = cu.rows.filter(function (x) { return String(x.id) === String(id); })[0] || null;
+    } catch (e) { errToast_(e); }
+    if (!cur.row) { toast_('العميل مش موجود في القايمة', 'error'); DOC.go_('/customers'); return; }
+    setPageMeta_('عميل', 'بيانات العميل والمستندات المرتبطة');
+    var c = cur.row;
+    var lim = Number(c.creditLimit) || 0, bal = Number(c.balance) || 0, over = lim > 0 && bal > lim;
+    setContent_(
+      DOC.docHead_({
+        docNo: 'عميل · ' + String(c.id).slice(0, 8).toUpperCase(),
+        status: DOC.pill('customer', over ? 'over' : 'saved'),
+        meta: esc_(c.phone || ''),
+        back: 'DOC.back_()'
+      })
+      + '<div class="doc-wrap"><div class="doc-main">'
+      + DOC.tabs_([
+        { id: 'docCuMain', label: 'البيانات الأساسية' },
+        { id: 'docCuCredit', label: 'الائتمان' },
+        { id: 'docCuLinked', label: 'المستندات المرتبطة' }
+      ])
+      + DOC.panes_([
+        {
+          id: 'docCuMain', html: '<div class="ex-grid">'
+            + '<div class="field"><label>اسم العميل</label><input type="text" id="cuFName" value="' + esc_(c.name || '') + '" disabled></div>'
+            + '<div class="field"><label>التليفون</label><input type="text" id="cuFPhone" value="' + esc_(c.phone || '') + '" disabled></div>'
+            + '<div class="field" style="grid-column:1/-1;"><label>العنوان</label><input type="text" id="cuFAddress" value="' + esc_(c.address || '') + '" disabled></div>'
+            + '</div>'
+        },
+        {
+          id: 'docCuCredit', html: '<div class="ex-grid">'
+            + '<div class="field"><label>حد الائتمان</label><input type="text" value="' + (lim > 0 ? money_(lim) : 'بدون حد') + '" disabled></div>'
+            + '<div class="field"><label>الرصيد الحالي</label><input type="text" value="' + money_(bal) + '" disabled></div>'
+            + '</div>'
+        },
+        { id: 'docCuLinked', html: '<div id="docCuLinkedBox">' + DOC.empty_('⏳', 'جاري تحميل المستندات المرتبطة...') + '</div>' }
+      ])
+      + DOC.foot_([
+        { label: '✏️ تعديل', primary: true, disabled: true, title: 'الكتابة على لايف مقفولة لحد موافقة سيف' },
+        { label: 'إلغاء', onclick: 'DOC.back_()' }
+      ])
+      + '</div>'
+      + DOC.side_('معلومات', DOC.kv_([
+        ['عدد الفواتير', String(c.invoicesCount || 0)],
+        ['إجمالي المشتريات', money_(c.totalPurchases)],
+        ['الرصيد', money_(bal)],
+        ['حد الائتمان', lim > 0 ? money_(lim) : 'بدون حد']
+      ]) + '<div class="doc-side-h" style="margin-top:14px;">سجل النشاط</div>'
+        + DOC.empty_('🗒️', 'مفيش جدول نشاط/ملاحظات في القاعدة — مسجّل كبند مطلوب.'))
+      + '</div>'
+    );
+    loadLinked_(c);
+  }
+
+  async function loadLinked_(c) {
+    var box = document.getElementById('docCuLinkedBox');
+    if (!box) return;
+    try {
+      var r = await rpc_('rpc_customer_statement', { p_customer_id: c.id, p_phone: null, p_from: null, p_to: null, p_customer_name: null });
+      if (r.error) throw r.error;
+      var d = r.data || {};
+      var inv = d.invoices || d.sales || [];
+      var ord = d.orders || [];
+      if (!inv.length && !ord.length) { box.innerHTML = DOC.empty_('📄', 'مفيش مستندات مرتبطة بالعميل ده'); return; }
+      var h = '';
+      if (ord.length) {
+        h += '<div class="doc-side-h">أوردرات</div><table class="ex-tbl"><thead><tr><th>الأوردر</th><th class="num">الإجمالي</th><th>الحالة</th></tr></thead><tbody>'
+          + ord.slice(0, 8).map(function (o) {
+            return '<tr><td>' + esc_(o.order_number || o.id || '') + '</td><td class="num">' + money_(o.total) + '</td><td>' + DOC.pill('order', o.status) + '</td></tr>';
+          }).join('') + '</tbody></table>';
+      }
+      if (inv.length) {
+        h += '<div class="doc-side-h" style="margin-top:12px;">فواتير</div><table class="ex-tbl"><thead><tr><th>الفاتورة</th><th class="num">الإجمالي</th><th>الحالة</th></tr></thead><tbody>'
+          + inv.slice(0, 8).map(function (v) {
+            return '<tr><td>' + esc_(v.invoice_number || v.sale_id || v.id || '') + '</td><td class="num">' + money_(v.total) + '</td><td>' + DOC.pill('invoice', v.status) + '</td></tr>';
+          }).join('') + '</tbody></table>';
+      }
+      box.innerHTML = h;
+    } catch (e) {
+      box.innerHTML = DOC.empty_('🔌', 'دالة كشف حساب العميل مش متاحة للقراءة من هنا — اللوحة هتتفعّل أول ما تتاح.');
+    }
+  }
+
+  /* ---------- ربط الشاشة القديمة بالقالب الجديد ---------- */
+  window.renderCustomersPage = renderCustomers_;
+  window.cuOpenForm_ = function (id) { DOC.go_('/customers/' + id); };
+  window.addEventListener('hashchange', function () { try { DOC.render_(); } catch (e) {} });
+
+  /* CSS القالب */
+  var st = document.createElement('style');
+  st.textContent = ''
+    + '.doc-wrap{display:grid;grid-template-columns:1fr 300px;gap:14px;align-items:start;}'
+    + '@media (max-width:900px){.doc-wrap{grid-template-columns:1fr;}}'
+    + '.doc-main{min-width:0;}'
+    + '.doc-side{border:1px solid var(--ex-border);border-radius:12px;background:var(--ex-panel);padding:12px;}'
+    + '.doc-side-h{font-size:12px;font-weight:700;color:var(--ex-muted);margin-bottom:8px;}'
+    + '.doc-panel{background:var(--ex-panel);border:1px solid var(--ex-border);border-radius:12px;overflow:hidden;}'
+    + '.doc-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:26px 10px;color:var(--ex-muted);font-size:13px;text-align:center;}'
+    + '.doc-empty-ico{font-size:26px;opacity:.85;}';
+  document.head.appendChild(st);
+})();
