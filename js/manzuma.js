@@ -226,6 +226,7 @@
     render();
     try {
       if (k && HUBS[k]) return hub(k);
+      if (k === 'desktop' && E.dashboard) { E.dashboard(); return; }
       if (k && k.charAt(0) !== '#') { window.navigate(k); return; }
       if (!k) return soon(label, group);
       hub(k);
