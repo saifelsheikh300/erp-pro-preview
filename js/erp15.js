@@ -292,4 +292,85 @@
       E.bars(el, MONTHS_AR.map(function (m, i) { return { l: m, v: by[nowY + '-' + i] || 0 }; }));
     }
   });
+
+  /* ---------------- emoji -> ERPNext line SVG icons ---------------- */
+  function svg_(d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; }
+  var EMO = {
+    128176: svg_('<path d="M4 8h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 8 7 4h10l3 4"/><circle cx="12" cy="13" r="2.2"/>'),
+    128181: svg_('<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>'),
+    128179: svg_('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/>'),
+    129534: svg_('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
+    128196: svg_('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h5"/>'),
+    128195: svg_('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>'),
+    128210: svg_('<path d="M4 5h8a2 2 0 0 1 2 2v13H6a2 2 0 0 1-2-2z"/><path d="M20 5h-6a2 2 0 0 0-2 2v13h6a2 2 0 0 0 2-2z"/>'),
+    128230: svg_('<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>'),
+    128666: svg_('<path d="M3 7h10v9H3z"/><path d="M13 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/>'),
+    127959: svg_('<path d="M4 20h16"/><path d="M6 20V9h12v11"/><path d="M6 9 12 4l6 5"/>'),
+    128101: svg_('<circle cx="9" cy="9" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 6.5a3 3 0 0 1 0 5.6"/><path d="M17.5 19a5.5 5.5 0 0 0-3-4.9"/>'),
+    128104: svg_('<circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>'),
+    128100: svg_('<circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>'),
+    128200: svg_('<path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-4 3 2 5-6"/>'),
+    128201: svg_('<path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 9 4 4 3-2 5 6"/>'),
+    128202: svg_('<path d="M4 20V4"/><path d="M4 20h16"/><rect x="7" y="12" width="3" height="5"/><rect x="12" y="8" width="3" height="9"/><rect x="17" y="10" width="3" height="7"/>'),
+    9881: svg_('<circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>'),
+    10133: svg_('<path d="M12 5v14M5 12h14"/>'),
+    127981: svg_('<path d="M3 20h18"/><path d="M5 20V9l5 3V9l5 3V6l4 3v11"/>'),
+    128199: svg_('<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="8.5" cy="12" r="2"/><path d="M14 11h4M14 14h4"/>'),
+    128450: svg_('<path d="M4 7h6l2 2h8v9a1 1 0 0 1-1 1H4z"/>'),
+    129518: svg_('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h.01M8 15h2M12 15h2"/>'),
+    127991: svg_('<path d="M11 3h7a1 1 0 0 1 1 1v7l-9 9-8-8z"/><circle cx="15.5" cy="7.5" r="1.2"/>'),
+    129485: svg_('<circle cx="12" cy="6" r="2.6"/><path d="M12 9v7M9 20l3-4 3 4M8 12h8"/>'),
+    128203: svg_('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 11h6M9 15h4"/>'),
+    128188: svg_('<rect x="3" y="8" width="18" height="11" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>'),
+    128269: svg_('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.3-4.3"/>'),
+    127968: svg_('<path d="m4 11 8-7 8 7"/><path d="M6 10v10h12V10"/>'),
+    127974: svg_('<path d="M3 10 12 4l9 6"/><path d="M5 10v9h14v-9"/><path d="M9 19v-5M15 19v-5"/>'),
+    128274: svg_('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+    9989: svg_('<path d="m5 13 4 4L19 7"/>'),
+    128228: svg_('<path d="m4 12 16-8-6 16-2-6z"/>'),
+    128260: svg_('<path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/>'),
+    128722: svg_('<circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/><path d="M3 4h2l2.4 10h10L20 7H6"/>'),
+    128221: svg_('<path d="M5 4h11l3 3v13H5z"/><path d="M9 10h7M9 14h5"/>'),
+    128184: svg_('<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10h4a1.8 1.8 0 0 1 0 3.6h-4"/>'),
+  };
+  function icons_(root) {
+    (root || document).querySelectorAll('.nav-icon, .ex-mod-ico, .ex-ws-ico, .ex-gh-ico, .ex-t-ico, .ex-rail-i, .ex-um-ico').forEach(function (el) {
+      if (el.getAttribute('data-e15ico')) return;
+      var t = (el.textContent || '').trim();
+      if (!t) return;
+      var cp = t.codePointAt(0);
+      var d = EMO[cp];
+      if (!d) return;
+      el.innerHTML = d;
+      el.setAttribute('data-e15ico', '1');
+      el.classList.add('e15-svgico');
+    });
+  }
+
+  /* ---------------- required-field asterisk before the label ---------------- */
+  function stars_(root) {
+    (root || document).querySelectorAll('#content label').forEach(function (l) {
+      if (l.querySelector('.req-star')) return;
+      var t = l.textContent || '';
+      if (t.indexOf('*') === -1) return;
+      l.textContent = t.replace(/\*/g, '').replace(/\s+/g, ' ').trim();
+      var s = document.createElement('span');
+      s.className = 'req-star';
+      s.textContent = '*';
+      l.insertBefore(s, l.firstChild);
+    });
+  }
+
+  var polishTimer = null;
+  function polish_() {
+    if (polishTimer) return;
+    polishTimer = setTimeout(function () {
+      polishTimer = null;
+      try { icons_(); } catch (e) {}
+      try { stars_(); } catch (e) {}
+    }, 150);
+  }
+  document.addEventListener('DOMContentLoaded', polish_);
+  window.addEventListener('load', polish_);
+  try { new MutationObserver(polish_).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
 })();
