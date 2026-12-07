@@ -355,14 +355,18 @@
   }
   function workspaceHtml_(g) {
     var items = g.items.filter(allowed_);
-    var shortcuts = items.slice(0, 4);
-    var rest = items.slice(4);
+    var isRep = function (it) { return /تقرير|تقارير|report/i.test(it.label + ' ' + it.key); };
+    var isMaster = function (it) { return /عميل|مورد|صنف|أصناف|حساب|حسابات|بنك|مخزن|مخازن|ضريبة|customer|supplier|item|account/i.test(it.label + ' ' + it.key); };
+    var reports = items.filter(isRep);
+    var masters = items.filter(function (it) { return !isRep(it) && isMaster(it); });
+    var shortcuts = items.filter(function (it) { return !isRep(it) && !isMaster(it); }).slice(0, 6);
     return '<div class="ex-head"><div><div class="ex-ttl">' + g.icon + ' ' + g.label + '</div>'
-      + '<div class="ex-sub">' + items.length + ' شاشة · اختار من الاختصارات</div></div>'
+      + '<div class="ex-sub">' + items.length + ' شاشة · اختار من الكروت</div></div>'
       + '<div class="ex-actions"><button class="ex-btn" onclick="navigate(\'desktop\')">‹ سطح المكتب</button></div></div>'
       + '<div class="ex-ws">'
       + wsCard_('اختصارات', shortcuts, 1)
-      + wsCard_(rest.length ? 'المستندات والتقارير' : '', rest, shortcuts.length + 1)
+      + wsCard_('تقارير', reports, 1)
+      + wsCard_('بيانات أساسية', masters, 1)
       + '</div>';
   }
 
