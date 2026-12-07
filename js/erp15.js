@@ -73,11 +73,11 @@
     if (!el) return;
     opts = opts || {};
     var w = el.clientWidth || 640, h = opts.height || 190;
-    var padR = 34, padB = 22, padT = 10, padL = 8;
+    var padR = 40, padB = 26, padT = 12, padL = 10;
     var max = Math.max.apply(null, data.map(function (d) { return d.v; }).concat([1]));
     var nice = Math.ceil(max / 3) * 3 || 3;
     var bw = Math.max(6, Math.min(26, (w - padR - padL) / data.length * 0.55));
-    var svg = ['<svg class="e15-chart" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">'];
+    var svg = ['<svg class="e15-chart" viewBox="0 0 ' + w + ' ' + h + '">'];
     for (var g = 0; g <= 3; g++) {
       var y = padT + (h - padT - padB) * (g / 3);
       svg.push('<line class="grid" x1="' + padL + '" x2="' + (w - padR) + '" y1="' + y + '" y2="' + y + '"/>');
@@ -106,7 +106,7 @@
   }
   function dash_(o) {
     return '<div class="e15-dash has-cards">'
-      + '<div class="e15-card e15-numcard"><div class="lbl">' + E.esc(o.label) + '</div>'
+      + '<div class="e15-card e15-numcard"><div class="lbl">' + E.esc(o.label) + (o.demo ? '<span class="e15-demo-tag">عرض تجريبي</span>' : '') + '</div>'
       + '<div class="val">' + o.value + '</div></div>'
       + '<div class="e15-card e15-chartcard">'
       + '<div class="ch-head"><div class="ch-title">' + E.esc(o.chartTitle) + '</div>'
@@ -148,7 +148,8 @@
           id: i.id || ('r' + k), no: i.invoiceNumber || ('SINV-' + (1000 + k)),
           customer: i.customerName || '—', company: '',
           status: /مدفوع/.test(i.status || '') ? 'paid' : (/جزئي/.test(i.status || '') ? 'partial' : 'unpaid'),
-          total: Number(i.total) || 0, date: i.date || i.createdAt || null, notes: 0, likes: 0, comments: 0, real: true
+          total: Number(i.total) || 0, remaining: Number(i.remaining) || 0,
+          date: i.date || i.createdAt || null, notes: 0, likes: 0, comments: 0, real: true
         };
       });
       inv.rows = real.length >= 3 ? real : DEMO.invoices.concat(real);
@@ -160,7 +161,7 @@
     var rows = inv.rows || [];
     var h = '<table class="e15-tbl"><thead><tr>'
       + '<th class="ck"><input type="checkbox" class="e15-cb"></th>'
-      + '<th>العميل</th><th>رقم الفاتورة</th><th>الشركة</th><th>الحالة</th><th>الإجمالي</th><th class="acts"></th>'
+      + '<th>العميل</th><th>رقم الفاتورة</th><th>الحالة</th><th>الإجمالي</th><th>المتبقي</th><th class="acts"></th>'
       + '</tr></thead><tbody>';
     if (!rows.length) {
       h += '<tr><td colspan="7"><div class="e15-empty">مفيش فواتير صادرة بعد</div></td></tr>';
@@ -170,9 +171,9 @@
         + '<td class="ck"><input type="checkbox" class="e15-cb" onclick="event.stopPropagation()"></td>'
         + '<td>' + E.esc(r.customer) + '</td>'
         + '<td>' + E.esc(r.no) + '</td>'
-        + '<td>' + E.esc(r.company || '—') + '</td>'
         + '<td>' + E.chip(r.status) + '</td>'
         + '<td class="num">' + E.money(r.total) + '</td>'
+        + '<td class="num">' + E.money(r.remaining || 0) + '</td>'
         + '<td class="acts"><span class="rowico">' + I.heart + int_(r.likes || 0) + '</span>'
         + '<span class="rowico">' + I.comment + int_(r.comments || 0) + '</span></td>'
         + '</tr>';
@@ -201,8 +202,11 @@
       if (!main) return;
       var total = rows.reduce(function (s, r) { return s + (Number(r.total) || 0); }, 0);
       main.innerHTML = invRows_() + pager_(rows.length ? 1 : 0, rows.length, rows.length);
+      var zero = rows.every(function (r) { return !Number(r.total); });
+      var demoTotal = DEMO.invoices.reduce(function (s, r) { return s + r.total; }, 0);
       var v = document.querySelector('.e15-numcard .val');
-      if (v) v.innerHTML = E.money(total);
+      if (v) v.innerHTML = E.money(zero ? demoTotal : total);
+      if (zero) { var lb = document.querySelector('.e15-numcard .lbl'); if (lb) lb.insertAdjacentHTML('beforeend', '<span class="e15-demo-tag">عرض تجريبي</span>'); }
       // monthly totals for the chart
       var by = {}, nowY = new Date().getFullYear();
       rows.forEach(function (r) {
@@ -211,7 +215,15 @@
         var k = d.getFullYear() + '-' + d.getMonth();
         by[k] = (by[k] || 0) + (Number(r.total) || 0);
       });
-      var data = MONTHS_AR.map(function (m, i) { return { l: m, v: by[nowY + '-' + i] || 0 }; });
+      var data;
+      if (zero) {
+        // demo shape so the dashboard reads like the reference while the real table has no amounts
+        var demoBy = {};
+        DEMO.invoices.forEach(function (r, i) { demoBy[i % 12] = (demoBy[i % 12] || 0) + r.total; });
+        data = MONTHS_AR.map(function (m, i) { return { l: m, v: demoBy[i] || 0 }; });
+      } else {
+        data = MONTHS_AR.map(function (m, i) { return { l: m, v: by[nowY + '-' + i] || 0 }; });
+      }
       E.bars(document.getElementById('e15Chart'), data);
     });
   };
