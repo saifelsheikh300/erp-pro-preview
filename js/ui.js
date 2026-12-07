@@ -241,6 +241,90 @@
 
 
 
+
+  // ---------- شريط أيقونات ERPNext (48px) + ترتيب الهيدر ----------
+  (function () {
+    var s3 = document.createElement('style');
+    s3.textContent = [
+      '.ex-rail{position:fixed;inset-inline-start:0;top:48px;bottom:0;width:48px;background:#fff;border-inline-end:1px solid var(--ex-border);display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;z-index:40;}',
+      '.ex-rail-i{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:oklch(0.586 0 0);cursor:pointer;}',
+      '.ex-rail-i:hover{background:oklch(0.964 0 0);color:oklch(0.205 0 0);}',
+      '.ex-rail-i.on{background:oklch(0.964 0 0);color:oklch(0.205 0 0);}',
+      '.ex-rail-i svg{width:16px;height:16px;}',
+      'body{padding-inline-start:48px !important;}',
+      '.header .ex-hide{display:none !important;}',
+      '.ex-help{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:oklch(0.586 0 0);cursor:pointer;border-radius:6px;}',
+      '.ex-help:hover{background:oklch(0.964 0 0);}',
+      '.ex-help svg{width:16px;height:16px;}'
+    ].join('');
+    document.head.appendChild(s3);
+
+    var ICONS = {
+      home: '<path d="M3 9.5 12 3l9 6.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+      search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+      list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+      chart: '<path d="M3 21h18M7 21V9m5 12V4m5 17v-7"/>',
+      box: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+      users: '<circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M17 5.5a3 3 0 0 1 0 5.6M21.5 20a5.6 5.6 0 0 0-3.5-5"/>',
+      settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4z"/>',
+      help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/>'
+    };
+    function svg_(k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[k] || '') + '</svg>'; }
+
+    function rail_() {
+      if (document.querySelector('.ex-rail')) return;
+      var r = document.createElement('div');
+      r.className = 'ex-rail';
+      var keys = ['home', 'search', 'list', 'chart', 'box', 'users', 'settings', 'help'];
+      r.innerHTML = keys.map(function (k, i) {
+        return '<div class="ex-rail-i' + (i === 0 ? ' on' : '') + '" data-k="' + k + '" title="' + k + '">' + svg_(k) + '</div>';
+      }).join('');
+      r.addEventListener('click', function (ev) {
+        var it = ev.target.closest('.ex-rail-i'); if (!it) return;
+        Array.prototype.forEach.call(r.children, function (c) { c.classList.remove('on'); });
+        it.classList.add('on');
+        var k = it.dataset.k;
+        try {
+          if (k === 'home') { if (typeof navigate === 'function') navigate('dashboard'); }
+          else if (k === 'search') { if (window.DOC && DOC.qs_) DOC.qs_(); }
+          else if (k === 'list') { if (typeof navigate === 'function') navigate('orders'); }
+          else if (k === 'chart') { if (typeof navigate === 'function') navigate('reports'); }
+          else if (k === 'box') { if (typeof navigate === 'function') navigate('inventory'); }
+          else if (k === 'users') { if (typeof navigate === 'function') navigate('customers'); }
+          else if (k === 'settings') { if (typeof navigate === 'function') navigate('settings'); }
+        } catch (e) {}
+      });
+      document.body.appendChild(r);
+    }
+
+    function tidy_() {
+      rail_();
+      var hl = document.querySelector('.header-left');
+      if (hl) {
+        Array.prototype.forEach.call(hl.querySelectorAll('*'), function (e) {
+          var tx = (e.textContent || '').trim();
+          if (e.children.length === 0 && (/^20\d\d-\d\d$/.test(tx) || tx === 'ERP Pro')) e.classList.add('ex-hide');
+        });
+      }
+      var hr = document.querySelector('.header-right');
+      if (hr) {
+        var chip = hr.querySelector('.ex-user-chip');
+        if (chip && hr.lastElementChild !== chip) hr.appendChild(chip);
+        if (!hr.querySelector('.ex-help')) {
+          var b = document.createElement('button');
+          b.className = 'ex-help'; b.title = 'مساعدة';
+          b.innerHTML = svg_('help');
+          hr.insertBefore(b, chip || null);
+        }
+        Array.prototype.forEach.call(hr.querySelectorAll('button.icon-btn'), function (e) {
+          if (/^[^\w\s]{1,3}$/.test((e.textContent || '').trim())) e.textContent = '';
+        });
+      }
+    }
+    [600, 1500, 3000, 5000].forEach(function (ms) { setTimeout(function () { try { tidy_(); } catch (e) {} }, ms); });
+    window.addEventListener('hashchange', function () { setTimeout(function () { try { tidy_(); } catch (e) {} }, 300); });
+  })();
+
   // ---------- ٢) الموديولات: مصدر واحد لسطح المكتب والسايدبار ----------
   // كل شاشة موجودة في البرنامج لازم تكون في موديول — أي شاشة مش مذكورة بتتضاف تلقائيًا لـ«المزيد»
   var MODULES = [
