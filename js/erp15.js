@@ -14,6 +14,7 @@
     filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>',
     heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20.8 8.6a5 5 0 0 0-8.8-2.7A5 5 0 0 0 3.2 8.6C2 12 5 15 12 19c7-4 10-7 8.8-10.4Z"/></svg>',
     comment: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg>',
+    doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg>',
     dots: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.3-4.3"/></svg>',
     download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 4v10m0 0 4-4m-4 4-4-4"/><path d="M4 18h16"/></svg>',
@@ -128,6 +129,7 @@
 
   /* ---------------- chrome ---------------- */
   var DEMO_TAG = '<span class="e15-demo-tag">وضع تجريبي — البيانات محلية</span>';
+  function ic_(n) { return I[n] || ''; }
   function head_(o) {
     return '<div class="e15-head">'
       + '<div class="e15-title">' + E.esc(o.title) + '<button class="e15-ib" title="خيارات">' + I.menu + '</button>' + (o.badge || '') + '</div>'
@@ -143,9 +145,9 @@
   function filters_(rows, q) {
     return '<aside class="e15-filters">'
       + '<div class="fl-lbl">تصفية حسب</div>'
-      + '<label class="fl-in"><span class="fl-ico">' + I.search + '</span>'
+      + '<label class="fl-in"><span class="fl-ico">' + ic_('search') + '</span>'
       + '<input id="e15Q" type="text" placeholder="بحث" value="' + E.esc(q || '') + '" oninput="ERP15.search(this.value)"></label>'
-      + rows.map(function (r) { return '<div class="fl-in">' + I.filter + '<span>' + E.esc(r) + '</span></div>'; }).join('')
+      + rows.map(function (r) { return '<div class="fl-in">' + ic_('filter') + '<span>' + E.esc(r) + '</span></div>'; }).join('')
       + '<div class="fl-link" onclick="ERP15.savedFilter()">تعديل عامل التصفية</div>'
       + '<div class="fl-link">بطاقات</div><div class="fl-link">أظهر العلامات</div>'
       + '<div class="fl-link" onclick="ERP15.saveFilter()">حفظ عامل التصفية</div>'
@@ -188,14 +190,14 @@
     var rows = rows_();
     var h = '<table class="e15-tbl"><thead><tr>'
       + '<th class="ck"><input type="checkbox" class="e15-cb" onclick="ERP15.all(this)"></th>'
-      + th_('customer', 'العميل') + th_('no', 'رقم الفاتورة') + th_('date', 'التاريخ')
+      + th_('customer', 'العميل') + th_('no', 'رقم الفاتورة') + th_('company', 'الشركة') + th_('date', 'التاريخ')
       + th_('status', 'الحالة') + th_('total', 'الإجمالي', 'num') + '<th class="acts"></th></tr></thead><tbody>';
-    if (!rows.length) h += '<tr><td colspan="7"><div class="e15-empty">مفيش فواتير مطابقة</div></td></tr>';
+    if (!rows.length) h += '<tr><td colspan="8"><div class="e15-empty">مفيش فواتير مطابقة</div></td></tr>';
     rows.forEach(function (r) {
       var tot = E.total(r);
       h += '<tr onclick="ERP15.openInvoice(\'' + r.id + '\')">'
         + '<td class="ck"><input type="checkbox" class="e15-cb" ' + (L.sel[r.id] ? 'checked' : '') + ' onclick="event.stopPropagation();ERP15.sel(\'' + r.id + '\',this.checked)"></td>'
-        + '<td>' + E.esc(r.customer) + '</td><td>' + E.esc(r.no) + '</td><td class="num">' + E.date(r.date) + '</td>'
+        + '<td>' + E.esc(r.customer) + '</td><td>' + E.esc(r.no) + '</td><td>' + E.esc(r.company) + '</td><td class="num">' + E.date(r.date) + '</td>'
         + '<td>' + E.chip(r.status) + '</td><td class="num">' + E.money(tot) + '</td>'
         + '<td class="acts"><span class="rowico">' + I.heart + int_(r.likes || 0) + '</span>'
         + '<span class="rowico">' + I.comment + int_(r.comments || 0) + '</span></td></tr>';
@@ -415,11 +417,66 @@
     E.bars(document.getElementById('e15Chart'), MONTHS_AR.map(function (m) { return { l: m, v: 0 }; }));
   };
 
+
+  /* ---------------- module workspace (reference: chart + number cards + shortcuts + sections) ---------------- */
+  var WS = {
+    accounting: {
+      title: 'المحاسبة',
+      cards: [
+        ['إجمالي الفواتير الصادرة', function () { return S.invoices.reduce(function (s, r) { return s + E.total(r); }, 0); }],
+        ['إجمالي القبض الوارد', function () { return S.invoices.filter(function (r) { return r.status === 'paid'; }).reduce(function (s, r) { return s + E.total(r); }, 0); }],
+        ['إجمالي المدفوعات', function () { return 47000; }],
+        ['إجمالي القيود اليومية', function () { return 349150; }]
+      ],
+      shortcuts: [['invoices', 'فاتورة مبيعات'], ['journal', 'قيد يومية'], ['journalreport', 'دفتر اليومية'],
+                  ['trialbalance', 'ميزان المراجعة'], ['accounts', 'شجرة الحسابات'], ['balancesheet', 'الميزانية العمومية']],
+      sections: [
+        ['المحاسبة', [['accounts', 'شجرة الحسابات'], ['journal', 'قيد يومية'], ['periods', 'الفترات المحاسبية'], ['currencies', 'العملات']]],
+        ['التقارير', [['trialbalance', 'ميزان المراجعة'], ['balancesheet', 'الميزانية العمومية'], ['incomestatement', 'قائمة الدخل'], ['aging', 'تقرير الأعمار']]]
+      ]
+    }
+  };
+  E.workspace = function (modId) {
+    var w = WS[modId];
+    if (!w) return false;
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var cards = w.cards.map(function (c) {
+      return '<div class="e15-card e15-numcard"><div class="lbl">' + E.esc(c[0]) + '</div><div class="val">' + E.money(c[1]()) + '</div></div>';
+    }).join('');
+    box.innerHTML = '<div class="e15-page">'
+      + head_({ title: w.title, badge: DEMO_TAG, actions: '<button class="e15-btn primary" onclick="ERP15.listInvoices()">' + I.plus + 'إضافة فاتورة مبيعات</button>' })
+      + '<div class="e15-dash"><div class="e15-card e15-chartcard"><div class="ch-head"><div class="ch-title">الربح والخسارة</div>'
+      + '<div class="ch-tools"><button class="e15-ib">' + I.dots + '</button></div></div><div class="e15-chartbox" id="e15Chart"></div></div></div>'
+      + '<div class="e15-cards4">' + cards + '</div>'
+      + '<div class="e15-block"><div class="e15-block-h">الاختصارات</div><div class="e15-sc">'
+      + w.shortcuts.map(function (s) { return '<div class="e15-sc-i" onclick="navigate(\'' + s[0] + '\')"><span class="e15-sc-ico">' + I.doc + '</span>' + E.esc(s[1]) + '</div>'; }).join('')
+      + '</div></div>'
+      + '<div class="e15-secs">'
+      + w.sections.map(function (sec) {
+          return '<div class="e15-block"><div class="e15-block-h">' + E.esc(sec[0]) + '</div>'
+            + sec[1].map(function (it) { return '<div class="e15-sec-link" onclick="navigate(\'' + it[0] + '\')">' + E.esc(it[1]) + '</div>'; }).join('')
+            + '</div>';
+        }).join('')
+      + '</div></div>';
+    E.bars(document.getElementById('e15Chart'), [
+      { l: 'الإيرادات', v: 363000 }, { l: 'المصروفات', v: 47000 }, { l: 'صافي الربح', v: 316000 }
+    ]);
+    return true;
+  };
+
   /* ---------------- hooks ---------------- */
   function hook(name, fn) {
     var orig = window[name];
     window[name] = function () {
       try { fn(); } catch (e) { if (window.console) console.error('[erp15]', e); if (orig) return orig.apply(this, arguments); }
+    };
+  }
+  var origOpenModule = window.exOpenModule_;
+  if (typeof origOpenModule === 'function') {
+    window.exOpenModule_ = function (id) {
+      try { if (id && E.workspace(id)) return; } catch (e) {}
+      return origOpenModule.apply(this, arguments);
     };
   }
   hook('renderInvoicesPage', function () { E.listInvoices(); });
@@ -429,4 +486,81 @@
     var el = document.getElementById('e15Chart');
     if (el) E.bars(el, monthly_(S.invoices));
   });
+
+  /* ---------------- emoji -> line SVG icons + required asterisk ---------------- */
+  function svg_(d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; }
+  var EMO = {
+    128176: svg_('<path d="M4 8h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 8 7 4h10l3 4"/><circle cx="12" cy="13" r="2.2"/>'),
+    128181: svg_('<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>'),
+    128179: svg_('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/>'),
+    129534: svg_('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
+    128196: svg_('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h5"/>'),
+    128195: svg_('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>'),
+    128210: svg_('<path d="M4 5h8a2 2 0 0 1 2 2v13H6a2 2 0 0 1-2-2z"/><path d="M20 5h-6a2 2 0 0 0-2 2v13h6a2 2 0 0 0 2-2z"/>'),
+    128230: svg_('<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>'),
+    128666: svg_('<path d="M3 7h10v9H3z"/><path d="M13 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/>'),
+    127959: svg_('<path d="M4 20h16"/><path d="M6 20V9h12v11"/><path d="M6 9 12 4l6 5"/>'),
+    128101: svg_('<circle cx="9" cy="9" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 6.5a3 3 0 0 1 0 5.6"/><path d="M17.5 19a5.5 5.5 0 0 0-3-4.9"/>'),
+    128104: svg_('<circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>'),
+    128100: svg_('<circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>'),
+    128188: svg_('<rect x="3" y="8" width="18" height="11" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>'),
+    128200: svg_('<path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-4 3 2 5-6"/>'),
+    128201: svg_('<path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 9 4 4 3-2 5 6"/>'),
+    128202: svg_('<path d="M4 20V4"/><path d="M4 20h16"/><rect x="7" y="12" width="3" height="5"/><rect x="12" y="8" width="3" height="9"/><rect x="17" y="10" width="3" height="7"/>'),
+    9881: svg_('<circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>'),
+    10133: svg_('<path d="M12 5v14M5 12h14"/>'),
+    127981: svg_('<path d="M3 20h18"/><path d="M5 20V9l5 3V9l5 3V6l4 3v11"/>'),
+    128199: svg_('<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="8.5" cy="12" r="2"/><path d="M14 11h4M14 14h4"/>'),
+    128450: svg_('<path d="M4 7h6l2 2h8v9a1 1 0 0 1-1 1H4z"/>'),
+    129518: svg_('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h.01M8 15h2M12 15h2"/>'),
+    127991: svg_('<path d="M11 3h7a1 1 0 0 1 1 1v7l-9 9-8-8z"/><circle cx="15.5" cy="7.5" r="1.2"/>'),
+    129485: svg_('<circle cx="12" cy="6" r="2.6"/><path d="M12 9v7M9 20l3-4 3 4M8 12h8"/>'),
+    128203: svg_('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 11h6M9 15h4"/>'),
+    128269: svg_('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.3-4.3"/>'),
+    127968: svg_('<path d="m4 11 8-7 8 7"/><path d="M6 10v10h12V10"/>'),
+    127974: svg_('<path d="M3 10 12 4l9 6"/><path d="M5 10v9h14v-9"/><path d="M9 19v-5M15 19v-5"/>'),
+    128274: svg_('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+    9989: svg_('<path d="m5 13 4 4L19 7"/>'),
+    128228: svg_('<path d="m4 12 16-8-6 16-2-6z"/>'),
+    128260: svg_('<path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/>'),
+    128722: svg_('<circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/><path d="M3 4h2l2.4 10h10L20 7H6"/>'),
+    128221: svg_('<path d="M5 4h11l3 3v13H5z"/><path d="M9 10h7M9 14h5"/>'),
+    128184: svg_('<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10h4a1.8 1.8 0 0 1 0 3.6h-4"/>'),
+  };
+  function icons_(root) {
+    (root || document).querySelectorAll('.nav-icon, .ex-mod-ico, .ex-ws-ico, .ex-gh-ico, .ex-t-ico, .ex-rail-i, .ex-um-ico').forEach(function (el) {
+      if (el.getAttribute('data-e15ico')) return;
+      var t = (el.textContent || '').trim();
+      if (!t) return;
+      var d = EMO[t.codePointAt(0)];
+      if (!d) return;
+      el.innerHTML = d;
+      el.setAttribute('data-e15ico', '1');
+      el.classList.add('e15-svgico');
+    });
+  }
+  function stars_(root) {
+    (root || document).querySelectorAll('#content label').forEach(function (l) {
+      if (l.querySelector('.req-star')) return;
+      var t = l.textContent || '';
+      if (t.indexOf('*') === -1) return;
+      l.textContent = t.replace(/\*/g, '').replace(/\s+/g, ' ').trim();
+      var s = document.createElement('span');
+      s.className = 'req-star';
+      s.textContent = '*';
+      l.insertBefore(s, l.firstChild);
+    });
+  }
+  var polishTimer = null;
+  function polish_() {
+    if (polishTimer) return;
+    polishTimer = setTimeout(function () {
+      polishTimer = null;
+      try { icons_(); } catch (e) {}
+      try { stars_(); } catch (e) {}
+    }, 120);
+  }
+  document.addEventListener('DOMContentLoaded', polish_);
+  window.addEventListener('load', polish_);
+  try { new MutationObserver(polish_).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
 })();
