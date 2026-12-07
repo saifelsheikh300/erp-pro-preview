@@ -1,144 +1,328 @@
 // ============================================================
-// ui.js — ضبط شكل ERPNext على الشاشات (شكل بحت، بدون أي منطق)
-//  • استايلات مشتركة: رأس صفحة، فلاتر، جدول، شريط صفحات، فورم بتابات وشريط حالة
-//  • سايدبار بالموديولات: كل موديول قابل للفتح والقفل، والحالة بتتحفظ
-//  • مفيش أي تعديل على app.js — بس استايل + تزيين الـDOM بعد الرسم
+// ui.js v2 — شكل ERPNext/أودو: سطح مكتب + سايدبار بالموديولات + ثيم فاتح سليم
+//  • الألوان كلها في مكان واحد (PAL) — اختيار الثيم = سطر واحد
+//  • سطح المكتب: بلاطات موديولات، والضغط على موديول يفتح شاشاته
+//  • السايدبار: مجموعات موديولات قابلة للفتح والقفل، والحالة بتتحفظ
+//  • مفيش أي تعديل على app.js — استايل + تزيين الـDOM بعد الرسم
 // ============================================================
 (function () {
   if (window.__erpUiPatch) return;
   window.__erpUiPatch = true;
 
+  // ---------- ١) لوحة الألوان: مكان واحد لكل ألوان الواجهة ----------
+  var PAL = {
+    dark: {
+      panel: 'rgba(255,255,255,.02)', panelSolid: '#151b23',
+      border: 'rgba(255,255,255,.08)', borderStrong: 'rgba(255,255,255,.14)',
+      btnBg: 'rgba(255,255,255,.04)', btnHover: 'rgba(255,255,255,.09)',
+      inputBg: 'rgba(0,0,0,.25)', thBg: 'rgba(255,255,255,.06)',
+      rowAlt: 'rgba(255,255,255,.015)', rowHover: 'rgba(255,255,255,.04)',
+      muted: 'rgba(255,255,255,.6)', strong: '#eef1f5',
+      okBg: 'rgba(34,197,94,.14)', okFg: '#4ade80', okBd: 'rgba(34,197,94,.3)',
+      warnBg: 'rgba(248,113,113,.14)', warnFg: '#f87171', warnBd: 'rgba(248,113,113,.3)',
+      draftBg: 'rgba(148,163,184,.16)', draftFg: '#cbd5e1', draftBd: 'rgba(148,163,184,.3)',
+      navLabel: 'rgba(255,255,255,.55)', tileBg: 'rgba(255,255,255,.03)', tileHover: 'rgba(255,255,255,.07)'
+    },
+    light: {
+      panel: '#ffffff', panelSolid: '#ffffff',
+      border: '#e5e7eb', borderStrong: '#d1d5db',
+      btnBg: '#ffffff', btnHover: '#f3f4f6',
+      inputBg: '#ffffff', thBg: '#f3f4f6',
+      rowAlt: '#fcfcfd', rowHover: '#f7f9fc',
+      muted: '#6b7280', strong: '#1f2937',
+      okBg: '#ecfdf5', okFg: '#047857', okBd: '#a7f3d0',
+      warnBg: '#fef2f2', warnFg: '#b91c1c', warnBd: '#fecaca',
+      draftBg: '#f3f4f6', draftFg: '#4b5563', draftBd: '#e5e7eb',
+      navLabel: '#4b5563', tileBg: '#ffffff', tileHover: '#f7f9fc'
+    }
+  };
+  function vars_(p) {
+    return Object.keys(p).map(function (k) {
+      return '--ex-' + k.replace(/[A-Z]/g, function (m) { return '-' + m.toLowerCase(); }) + ':' + p[k] + ';';
+    }).join('');
+  }
+
   var css = ''
+    // ===== الألوان كمتغيرات =====
+    + ':root{' + vars_(PAL.dark) + '}'
+    + 'body[data-theme="light"]{' + vars_(PAL.light) + '}'
+    // ===== رأس الصفحة =====
     + '.ex-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px;}'
-    + '.ex-head .ex-ttl{font-size:20px;font-weight:800;letter-spacing:-.2px;}'
-    + '.ex-head .ex-sub{font-size:12px;opacity:.6;}'
+    + '.ex-head .ex-ttl{font-size:20px;font-weight:800;letter-spacing:-.2px;color:var(--ex-strong);}'
+    + '.ex-head .ex-sub{font-size:12px;color:var(--ex-muted);}'
     + '.ex-head .ex-actions{margin-inline-start:auto;display:flex;gap:8px;align-items:center;}'
-    + '.ex-btn{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit;border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;font-family:inherit;}'
-    + '.ex-btn:hover{background:rgba(255,255,255,.09);}'
-    + '.ex-btn.primary{background:var(--accent,#e94560);border-color:transparent;color:#fff;font-weight:700;}'
+    // ===== أزرار =====
+    + '.ex-btn{border:1px solid var(--ex-borderStrong);background:var(--ex-btnBg);color:inherit;border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;font-family:inherit;}'
+    + '.ex-btn:hover{background:var(--ex-btnHover);}'
+    + '.ex-btn.primary{background:var(--accent,#4c8bf5);border-color:transparent;color:#fff;font-weight:700;}'
     + '.ex-btn.primary:hover{filter:brightness(1.08);}'
     + '.ex-btn.danger{background:#b91c1c;border-color:transparent;color:#fff;}'
     + '.ex-btn:disabled{opacity:.4;cursor:not-allowed;}'
-    + '.ex-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border:1px solid rgba(255,255,255,.08);border-radius:10px;background:rgba(255,255,255,.02);margin-bottom:12px;}'
-    + '.ex-bar input[type=text],.ex-bar select,.ex-bar input[type=number]{padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.25);color:inherit;font-family:inherit;font-size:13px;}'
-    + '.ex-bar .ex-lbl{font-size:12px;opacity:.6;margin-inline-end:2px;}'
+    // ===== شريط الفلاتر =====
+    + '.ex-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border:1px solid var(--ex-border);border-radius:10px;background:var(--ex-panel);margin-bottom:12px;}'
+    + '.ex-bar input[type=text],.ex-bar select,.ex-bar input[type=number]{padding:7px 10px;border-radius:8px;border:1px solid var(--ex-borderStrong);background:var(--ex-inputBg);color:inherit;font-family:inherit;font-size:13px;}'
+    + '.ex-bar .ex-lbl{font-size:12px;color:var(--ex-muted);margin-inline-end:2px;}'
     + '.ex-bar .cs-wrap{max-width:230px;min-width:170px;flex:0 0 auto;}'
     + '.ex-grid .cs-wrap{width:100%;}'
     + '.ex-bar input[type=text]{min-width:200px;}'
+    // ===== الجدول =====
     + '.ex-tbl{width:100%;border-collapse:collapse;font-size:13px;}'
-    + '.ex-tbl thead th{position:sticky;top:0;z-index:2;background:rgba(255,255,255,.06);text-align:right;font-weight:700;font-size:12px;letter-spacing:.2px;padding:10px 10px;border-bottom:1px solid rgba(255,255,255,.1);white-space:nowrap;}'
+    + '.ex-tbl thead th{position:sticky;top:0;z-index:2;background:var(--ex-thBg);color:var(--ex-muted);text-align:right;font-weight:700;font-size:12px;letter-spacing:.2px;padding:10px 10px;border-bottom:1px solid var(--ex-border);white-space:nowrap;}'
     + '.ex-tbl thead th.sortable{cursor:pointer;user-select:none;}'
-    + '.ex-tbl thead th.sortable:hover{background:rgba(255,255,255,.1);}'
-    + '.ex-tbl tbody td{padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:middle;}'
-    + '.ex-tbl tbody tr:hover{background:rgba(255,255,255,.035);}'
-    + '.ex-tbl tbody tr:nth-child(even){background:rgba(255,255,255,.015);}'
-    + '.ex-tbl tbody tr:nth-child(even):hover{background:rgba(255,255,255,.045);}'
-    + '.ex-tbl td.num,.ex-tbl th.num{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap;}'
-    + '.ex-tbl tfoot td{padding:10px;border-top:2px solid rgba(255,255,255,.12);font-weight:700;}'
+    + '.ex-tbl thead th.sortable:hover{background:var(--ex-rowHover);}'
+    + '.ex-tbl tbody td{padding:9px 10px;border-bottom:1px solid var(--ex-border);vertical-align:middle;}'
+    + '.ex-tbl tbody tr:hover{background:var(--ex-rowHover);}'
+    + '.ex-tbl tbody tr:nth-child(even){background:var(--ex-rowAlt);}'
+    + '.ex-tbl tbody tr:nth-child(even):hover{background:var(--ex-rowHover);}'
+    + '.ex-tbl td.num,.ex-tbl th.num{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700;}'
+    + '.ex-tbl tfoot td{padding:10px;border-top:2px solid var(--ex-borderStrong);font-weight:700;}'
+    // ===== بادجات: أخضر/أحمر للأرقام والحالات بس =====
     + '.ex-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid transparent;}'
-    + '.ex-pill.ok{background:rgba(34,197,94,.14);color:#4ade80;border-color:rgba(34,197,94,.3);}'
-    + '.ex-pill.warn{background:rgba(248,113,113,.14);color:#f87171;border-color:rgba(248,113,113,.3);}'
-    + '.ex-pill.draft{background:rgba(148,163,184,.16);color:#cbd5e1;border-color:rgba(148,163,184,.3);}'
-    + '.ex-pager{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 2px;font-size:12px;opacity:.9;}'
-    + '.ex-pager .sp{opacity:.65;}'
+    + '.ex-pill.ok{background:var(--ex-okBg);color:var(--ex-okFg);border-color:var(--ex-okBd);}'
+    + '.ex-pill.warn{background:var(--ex-warnBg);color:var(--ex-warnFg);border-color:var(--ex-warnBd);}'
+    + '.ex-pill.draft{background:var(--ex-draftBg);color:var(--ex-draftFg);border-color:var(--ex-draftBd);}'
+    // ===== شريط الصفحات =====
+    + '.ex-pager{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 2px;font-size:12px;}'
+    + '.ex-pager .sp{color:var(--ex-muted);}'
+    + '.ex-pager select{width:auto!important;min-width:74px;flex:0 0 auto;}'
+    + '.ex-pager .cs-wrap{max-width:100px;min-width:86px;flex:0 0 auto;}'
+    // ===== فورم =====
     + '.ex-form-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;}'
     + '.ex-form-head .ex-doc{font-size:18px;font-weight:800;}'
-    + '.ex-tabs{display:flex;gap:2px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:14px;flex-wrap:wrap;}'
+    + '.ex-tabs{display:flex;gap:2px;border-bottom:1px solid var(--ex-border);margin-bottom:14px;flex-wrap:wrap;}'
     + '.ex-tab{padding:9px 16px;font-size:13px;cursor:pointer;border:0;background:transparent;color:inherit;opacity:.65;border-bottom:2px solid transparent;font-family:inherit;}'
     + '.ex-tab:hover{opacity:.9;}'
-    + '.ex-tab.active{opacity:1;font-weight:700;border-bottom-color:var(--accent,#e94560);}'
+    + '.ex-tab.active{opacity:1;font-weight:700;border-bottom-color:var(--accent,#4c8bf5);}'
     + '.ex-pane{display:none;}'
     + '.ex-pane.active{display:block;}'
     + '.ex-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px 18px;}'
     + '.ex-grid .field{margin:0;}'
-    + '.ex-form-foot{display:flex;gap:10px;align-items:center;margin-top:20px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1);}'
-    + '.ex-form-foot .sp{margin-inline-start:auto;font-size:12px;opacity:.6;}'
+    + '.ex-form-foot{display:flex;gap:10px;align-items:center;margin-top:20px;padding-top:14px;border-top:1px solid var(--ex-border);}'
+    + '.ex-form-foot .sp{margin-inline-start:auto;font-size:12px;color:var(--ex-muted);}'
     + '.ex-kv{display:grid;grid-template-columns:1fr auto;gap:8px 18px;font-size:13px;max-width:420px;}'
-    + '.ex-kv .k{opacity:.65;}'
-    + '.ex-nav-group{margin:2px 0;}'
-    + '.ex-nav-group>.ex-nav-h{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;}'
-    + '.ex-nav-group>.ex-nav-h .ex-chev{font-size:10px;opacity:.55;transition:transform .15s;}'
-    + '.ex-nav-group.closed>.ex-nav-h .ex-chev{transform:rotate(-90deg);}'
-    + '.ex-nav-group.closed>.nav-item{display:none;}'
-    + '.nav-item{border-radius:8px;}'
-    + '.nav-item.active{box-shadow:inset 3px 0 0 var(--accent,#e94560);}'
-    + '#navList{padding-inline-end:4px;}'
-    + '.ex-pager select{width:auto!important;min-width:74px;flex:0 0 auto;}'
-    + '.ex-pager .cs-wrap{max-width:100px;min-width:86px;flex:0 0 auto;}'
-    + '.subtabs{display:flex;gap:2px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:14px;flex-wrap:wrap;background:transparent;padding:0;border-radius:0;}'
+    + '.ex-kv .k{color:var(--ex-muted);}'
+    + '.ex-kv .num{font-variant-numeric:tabular-nums;}'
+    + '.subtabs{display:flex;gap:2px;border-bottom:1px solid var(--ex-border);margin-bottom:14px;flex-wrap:wrap;background:transparent;padding:0;border-radius:0;}'
     + '.subtab{padding:9px 16px;font-size:13px;border-radius:0;background:transparent!important;color:inherit!important;opacity:.65;border-bottom:2px solid transparent;font-weight:400;}'
     + '.subtab:hover{opacity:.9;}'
-    + '.subtab.active{opacity:1;font-weight:700;border-bottom-color:var(--accent,#e94560);box-shadow:none;}'
-    + '.ex-kv .num{font-variant-numeric:tabular-nums;}'
-    // شاشة المخزون: نفس شكل الشريط والأزرار المضبوطة
-    + '.erp-toolbar{padding:10px 12px;border:1px solid rgba(255,255,255,.08);border-radius:10px;background:rgba(255,255,255,.02);gap:10px;align-items:flex-end;}'
-    + '.erp-toolbar .field label{font-size:11px;opacity:.62;margin-bottom:3px;}'
-    + '.erp-toolbar .hint{font-size:12px;opacity:.7;}'
+    + '.subtab.active{opacity:1;font-weight:700;border-bottom-color:var(--accent,#4c8bf5);box-shadow:none;}'
+    // ===== شاشة المخزون =====
+    + '.erp-toolbar{padding:10px 12px;border:1px solid var(--ex-border);border-radius:10px;background:var(--ex-panel);gap:10px;align-items:flex-end;}'
+    + '.erp-toolbar .field label{font-size:11px;color:var(--ex-muted);margin-bottom:3px;}'
+    + '.erp-toolbar .hint{font-size:12px;color:var(--ex-muted);}'
     + '.card-row{justify-content:flex-start!important;gap:8px;}'
     + '.card-row .btn{flex:0 0 auto!important;padding:7px 12px;font-size:13px;border-radius:8px;}'
-    + '.card-row .btn.success{background:var(--accent,#e94560);border-color:transparent;color:#fff;font-weight:700;}'
+    + '.card-row .btn.success{background:var(--accent,#4c8bf5);border-color:transparent;color:#fff;font-weight:700;}'
     + '.erp-chips{margin:0 0 8px;}'
     + '.erp-list{margin-top:10px;}'
-    + '.erp-footer{border-top:1px solid rgba(255,255,255,.08);margin-top:6px;}';
+    + '.erp-footer{border-top:1px solid var(--ex-border);margin-top:6px;}'
+    // ===== السايدبار: مجموعات موديولات =====
+    + '#navList{padding-inline-end:4px;}'
+    + '.ex-nav-group{margin:2px 0 6px;}'
+    + '.ex-nav-h{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;padding:6px 8px;border-radius:8px;}'
+    + '.ex-nav-h:hover{background:var(--ex-tileHover);}'
+    + '.ex-nav-h .ex-chev{font-size:10px;color:var(--ex-navLabel);transition:transform .15s;display:inline-block;}'
+    + '.ex-nav-h .ex-gh-label{font-size:11px;font-weight:800;letter-spacing:.3px;color:var(--ex-navLabel);}'
+    + '.ex-nav-h .ex-gh-ico{font-size:13px;opacity:.85;}'
+    + '.ex-nav-group.closed .ex-chev{transform:rotate(-90deg);}'
+    + '.ex-nav-group.closed>.ex-nav-body{display:none;}'
+    + '.ex-nav-body{padding-inline-start:4px;}'
+    + '.nav-item{border-radius:8px;}'
+    + '.nav-item.active{box-shadow:inset 3px 0 0 var(--accent,#4c8bf5);}'
+    // ===== سطح المكتب =====
+    + '.ex-desk{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;}'
+    + '.ex-mod{background:var(--ex-tileBg);border:1px solid var(--ex-border);border-radius:14px;padding:16px 14px;cursor:pointer;transition:transform .12s,background .12s,border-color .12s;text-align:center;}'
+    + '.ex-mod:hover{background:var(--ex-tileHover);border-color:var(--ex-borderStrong);transform:translateY(-1px);}'
+    + '.ex-mod .ex-mod-ico{font-size:24px;line-height:1;}'
+    + '.ex-mod .ex-mod-name{font-weight:800;font-size:14px;margin-top:8px;color:var(--ex-strong);}'
+    + '.ex-mod .ex-mod-sub{font-size:11px;color:var(--ex-muted);margin-top:3px;}'
+    + '.ex-mod.soon{opacity:.5;cursor:not-allowed;}'
+    + '.ex-mod.soon:hover{transform:none;background:var(--ex-tileBg);border-color:var(--ex-border);}'
+    + '.ex-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;}'
+    + '.ex-tile{background:var(--ex-tileBg);border:1px solid var(--ex-border);border-radius:12px;padding:14px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:background .12s,border-color .12s;}'
+    + '.ex-tile:hover{background:var(--ex-tileHover);border-color:var(--ex-borderStrong);}'
+    + '.ex-tile .ex-t-ico{font-size:18px;}'
+    + '.ex-tile .ex-t-lbl{font-size:13px;font-weight:700;color:var(--ex-strong);}'
+    + '.ex-crumb{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:12px;color:var(--ex-muted);}'
+    + '.ex-crumb a{color:var(--accent,#4c8bf5);cursor:pointer;text-decoration:none;font-weight:700;}'
+    + '.ex-desk-sec{margin:18px 0 8px;font-size:12px;font-weight:800;color:var(--ex-muted);letter-spacing:.3px;}';
   var st = document.createElement('style');
   st.id = 'erpUiStyles';
   st.textContent = css;
   document.head.appendChild(st);
 
-  // ---------- سايدبار: موديولات قابلة للفتح والقفل ----------
-  var COLLAPSE_KEY = 'navGroupsClosed_';
-  var closed = {};
-  try { closed = JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '{}') || {}; } catch (e) { closed = {}; }
+  // ---------- ٢) الموديولات: مصدر واحد لسطح المكتب والسايدبار ----------
+  // كل شاشة موجودة في البرنامج لازم تكون في موديول — أي شاشة مش مذكورة بتتضاف تلقائيًا لـ«المزيد»
+  var MODULES = [
+    { id: 'overview',   label: 'نظرة عامة',      icon: '🏠', keys: ['desktop', 'dashboard'] },
+    { id: 'accounting', label: 'المحاسبة',        icon: '🧮', keys: ['journal', 'accounts', 'trialbalance', 'balancesheet', 'openingbalances', 'periods', 'treasury', 'checks', 'capital', 'otherrevenue', 'pettycash', 'advancesloans', 'costcenters', 'currencies'] },
+    { id: 'sales',      label: 'المبيعات',        icon: '💰', keys: ['pos', 'sales', 'orders', 'invoices'] },
+    { id: 'purchasing', label: 'المشتريات',       icon: '🚚', keys: ['suppliers', 'purchaserequests', 'expenses'] },
+    { id: 'inventory',  label: 'المخازن',         icon: '📦', keys: ['inventory', 'warehouses', 'recyclebin'] },
+    { id: 'assets',     label: 'الأصول الثابتة',   icon: '🏗️', keys: ['fixedassets'] },
+    { id: 'hr',         label: 'الموارد البشرية',  icon: '👥', keys: ['hr'] },
+    { id: 'reports',    label: 'التقارير',        icon: '📈', keys: ['reports'] },
+    { id: 'admin',      label: 'الإدارة',         icon: '⚙️', keys: ['users', 'auditlog', 'settings'] }
+  ];
+  var SOON = [
+    { id: 'manufacturing', label: 'التصنيع', icon: '🏭' },
+    { id: 'crm', label: 'العملاء المحتملون', icon: '📇' },
+    { id: 'projects', label: 'المشاريع', icon: '🗂️' }
+  ];
+  var EXTRA_META = { desktop: { label: 'سطح المكتب', icon: '🧭', module: 'Dashboard' } };
 
-  function decorateSidebar_() {
-    var nav = document.getElementById('navList');
-    if (!nav || nav.getAttribute('data-ex') === '1') return;
-    nav.setAttribute('data-ex', '1');
-    var nodes = Array.prototype.slice.call(nav.children);
-    var current = null;
-    nodes.forEach(function (el) {
-      if (el.classList.contains('nav-section-label')) {
-        var group = document.createElement('div');
-        group.className = 'ex-nav-group';
-        var key = (el.textContent || '').trim();
-        group.setAttribute('data-g', key);
-        if (closed[key]) group.classList.add('closed');
-        var head = document.createElement('div');
-        head.className = 'ex-nav-h';
-        head.innerHTML = '<span class="ex-chev">▾</span><span class="nav-section-label" style="margin:0;">' + (el.textContent || '') + '</span>';
-        head.addEventListener('click', function () {
-          group.classList.toggle('closed');
-          closed[key] = group.classList.contains('closed');
-          try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(closed)); } catch (e) {}
-        });
-        group.appendChild(head);
-        nav.insertBefore(group, el);
-        el.parentNode.removeChild(el);
-        current = group;
-        return;
-      }
-      if (current && el.classList && el.classList.contains('nav-item')) {
-        current.appendChild(el);
-      }
-    });
+  function metaMap_() {
+    var map = {};
+    try {
+      (window.NAV_GROUPS || []).forEach(function (g) {
+        (g.items || []).forEach(function (it) { map[it.key] = { label: it.label, icon: it.icon, module: it.module }; });
+      });
+    } catch (e) {}
+    Object.keys(EXTRA_META).forEach(function (k) { map[k] = EXTRA_META[k]; });
+    return map;
   }
+  function groups_() {
+    var map = metaMap_();
+    var used = {};
+    var out = MODULES.map(function (m) {
+      var items = m.keys.map(function (k) { used[k] = 1; return map[k] ? { key: k, label: map[k].label, icon: map[k].icon, module: map[k].module } : null; }).filter(Boolean);
+      return { id: m.id, label: m.label, icon: m.icon, items: items };
+    });
+    var rest = Object.keys(map).filter(function (k) { return !used[k]; }).map(function (k) {
+      return { key: k, label: map[k].label, icon: map[k].icon, module: map[k].module };
+    });
+    if (rest.length) out.push({ id: 'more', label: 'المزيد', icon: '➕', items: rest });
+    return out;
+  }
+  function allowed_(item) {
+    try {
+      var u = (typeof state !== 'undefined' && state.user) ? state.user : null;
+      if (!u) return true;
+      if (u.isCashier) return item.key === 'pos' || item.key === 'desktop';
+      var perm = u.role === 'أدمن' ? 'تعديل' : (u.permissions[item.module] || (u.role === 'شريك' ? 'عرض' : 'مخفي'));
+      return perm !== 'مخفي';
+    } catch (e) { return true; }
+  }
+
+  // ---------- ٣) السايدبار: مجموعات موديولات قابلة للفتح والقفل ----------
+  var COLLAPSE_KEY = 'navGroupsClosed_';
+  var closedGroups = {};
+  try { closedGroups = JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '{}') || {}; } catch (e) { closedGroups = {}; }
+
+  function renderSidebarModules_() {
+    var nav = document.getElementById('navList');
+    if (!nav) return;
+    var cur = '';
+    try { cur = (typeof state !== 'undefined' && state.currentPage) || ''; } catch (e) { cur = ''; }
+    var html = '';
+    groups_().forEach(function (g) {
+      var items = g.items.filter(allowed_);
+      if (!items.length) return;
+      var isOpen = !closedGroups[g.id];
+      var hasActive = items.some(function (it) { return it.key === cur; });
+      if (hasActive) isOpen = true;
+      html += '<div class="ex-nav-group' + (isOpen ? '' : ' closed') + '" data-g="' + g.id + '">'
+        + '<div class="ex-nav-h" onclick="exNavToggle_(\'' + g.id + '\')">'
+        + '<span class="ex-chev">▾</span><span class="ex-gh-ico">' + g.icon + '</span>'
+        + '<span class="ex-gh-label">' + g.label + '</span></div>'
+        + '<div class="ex-nav-body">'
+        + items.map(function (it) {
+          return '<div class="nav-item' + (cur === it.key ? ' active' : '') + '" data-key="' + it.key + '" onclick="navigate(\'' + it.key + '\')">'
+            + '<span class="nav-icon">' + it.icon + '</span><span>' + it.label + '</span></div>';
+        }).join('')
+        + '</div></div>';
+    });
+    html += '<div class="ex-nav-group" data-g="account"><div class="ex-nav-body">'
+      + '<div class="nav-item" onclick="handleLogout()"><span class="nav-icon">🚪</span><span>تسجيل الخروج</span></div>'
+      + '</div></div>';
+    nav.innerHTML = html;
+  }
+  window.exNavToggle_ = function (id) {
+    closedGroups[id] = !closedGroups[id];
+    try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(closedGroups)); } catch (e) {}
+    var el = document.querySelector('.ex-nav-group[data-g="' + id + '"]');
+    if (el) el.classList.toggle('closed', !!closedGroups[id]);
+  };
 
   var origSidebar = window.renderSidebar;
   if (typeof origSidebar === 'function') {
-    window.renderSidebar = function () {
-      var r = origSidebar.apply(this, arguments);
-      try {
-        var nav = document.getElementById('navList');
-        if (nav) nav.removeAttribute('data-ex');
-        decorateSidebar_();
-      } catch (e) {}
-      return r;
-    };
+    window.renderSidebar = function () { try { renderSidebarModules_(); } catch (e) { return origSidebar.apply(this, arguments); } };
   }
-  try { decorateSidebar_(); } catch (e) {}
+  try { renderSidebarModules_(); } catch (e) {}
 
-  // ---------- المخاطبة بالمذكّر: تحويل أوامر المؤنث في النصوص ----------
-  // (app.js مش بنلمسه، فالتصحيح بيتم على النص المعروض نفسه)
+  // ---------- ٤) سطح المكتب ----------
+  var deskModule = null;
+  function modulesWithItems_() {
+    return groups_().filter(function (g) { return g.id !== 'overview'; });
+  }
+  function deskHtml_() {
+    var mods = groups_().filter(function (g) { return g.id !== 'overview' && g.items.filter(allowed_).length; });
+    var html = '<div class="ex-head"><div><div class="ex-ttl">سطح المكتب</div>'
+      + '<div class="ex-sub">اختار موديول، وهتلاقي شاشاته جوّه</div></div>'
+      + '<div class="ex-actions"><button class="ex-btn" onclick="navigate(\'dashboard\')">📊 الداشبورد</button></div></div>';
+    html += '<div class="ex-desk">';
+    mods.forEach(function (g) {
+      var n = g.items.filter(allowed_).length;
+      html += '<div class="ex-mod" onclick="exOpenModule_(\'' + g.id + '\')">'
+        + '<div class="ex-mod-ico">' + g.icon + '</div>'
+        + '<div class="ex-mod-name">' + g.label + '</div>'
+        + '<div class="ex-mod-sub">' + n + ' شاشة</div></div>';
+    });
+    SOON.forEach(function (s) {
+      html += '<div class="ex-mod soon"><div class="ex-mod-ico">' + s.icon + '</div>'
+        + '<div class="ex-mod-name">' + s.label + '</div><div class="ex-mod-sub">قريبًا</div></div>';
+    });
+    html += '</div>';
+    return html;
+  }
+  function moduleHtml_(id) {
+    var g = groups_().filter(function (x) { return x.id === id; })[0];
+    if (!g) return deskHtml_();
+    var items = g.items.filter(allowed_);
+    var html = '<div class="ex-crumb"><a onclick="exOpenModule_(null)">سطح المكتب</a><span>‹</span><span>' + g.label + '</span></div>'
+      + '<div class="ex-head"><div><div class="ex-ttl">' + g.icon + ' ' + g.label + '</div>'
+      + '<div class="ex-sub">' + items.length + ' شاشة في الموديول</div></div></div>'
+      + '<div class="ex-tiles">'
+      + items.map(function (it) {
+        return '<div class="ex-tile" onclick="navigate(\'' + it.key + '\')"><span class="ex-t-ico">' + it.icon + '</span><span class="ex-t-lbl">' + it.label + '</span></div>';
+      }).join('')
+      + '</div>';
+    return html;
+  }
+  function paintDesk_() {
+    var c = document.getElementById('content');
+    if (c) c.innerHTML = deskModule ? moduleHtml_(deskModule) : deskHtml_();
+  }
+  window.exOpenModule_ = function (id) { deskModule = id || null; paintDesk_(); };
+
+  window.renderDesktopPage = function () {
+    var t = document.getElementById('pageTitle'); if (t) t.textContent = 'سطح المكتب';
+    var s = document.getElementById('pageSubtitle'); if (s) s.textContent = 'اختار الموديول اللي عايز تشتغل عليه';
+    paintDesk_();
+  };
+
+  var origNav = window.navigate;
+  window.navigate = function (key) {
+    if (key === 'desktop') {
+      deskModule = null;
+      try { state.currentPage = 'desktop'; } catch (e) {}
+      try { sessionStorage.setItem('lastPage_', 'desktop'); } catch (e) {}
+      var items = document.querySelectorAll('.nav-item');
+      Array.prototype.forEach.call(items, function (el) { el.classList.toggle('active', el.dataset.key === 'desktop'); });
+      try { if (window.innerWidth <= 860) document.getElementById('sidebar').classList.remove('collapsed'); } catch (e) {}
+      window.renderDesktopPage();
+      try { refreshHeaderMeta_(); } catch (e) {}
+      return;
+    }
+    return origNav.apply(this, arguments);
+  };
+  try { PAGE_META.desktop = ['سطح المكتب', 'اختار الموديول اللي عايز تشتغل عليه']; } catch (e) {}
+
+  // سطح المكتب هو الصفحة الرئيسية أول ما تدخل
+  try {
+    if (!sessionStorage.getItem('lastPage_')) { setTimeout(function () { try { navigate('desktop'); } catch (e) {} }, 900); }
+  } catch (e) {}
+
   var AR = '\\u0621-\\u064A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED';
   var FEM = [
     ['اسيبيها', 'اتركها'], ['سيبيها', 'اتركها'],
@@ -210,6 +394,7 @@
     mo.observe(document.body, { childList: true, subtree: true, characterData: true });
     scheduleFix_();
   } catch (e) {}
+
 
   window.exTabs_ = function (btn, paneId) {
     var bar = btn.parentNode;
