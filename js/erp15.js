@@ -1597,6 +1597,7 @@
       try { icons_(); } catch (e) {}
       try { stars_(); } catch (e) {}
       try { labels_(); } catch (e) {}
+      try { addNav_(); } catch (e) {}
     }, 120);
   }
   function labels_() {
@@ -1607,6 +1608,20 @@
         var t = s.textContent.trim();
         if (FIX[t]) s.textContent = FIX[t];
       });
+    } catch (e) {}
+  }
+  function addNav_() {
+    try {
+      var nav = document.getElementById('navList');
+      if (!nav || nav.querySelector('[data-key="purchaseorders"]')) return;
+      if (!nav.querySelector('[data-key="purchaserequests"]')) return;
+      var d = document.createElement('div');
+      d.className = 'nav-item';
+      d.setAttribute('data-key', 'purchaseorders');
+      d.setAttribute('onclick', "navigate('purchaseorders')");
+      d.innerHTML = '<span class="nav-icon e15-svgico" data-e15ico="1">' + svg_('<path d="M4 6h11l4 4v8H4z"/><path d="M15 6v4h4"/><path d="M8 14h7"/>') + '</span><span>أوامر الشراء</span>';
+      var anchor = nav.querySelector('[data-key="purchaserequests"]');
+      anchor.parentNode.insertBefore(d, anchor);
     } catch (e) {}
   }
   document.addEventListener('DOMContentLoaded', polish_);
