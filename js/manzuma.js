@@ -145,6 +145,35 @@
     var side = document.createElement('aside');
     side.id = 'mzSide';
     side.className = 'mz-side';
+    var collapsed = document.body.classList.contains('side-collapsed');
+    if (collapsed) {
+      side.innerHTML = '<div class="brand"><div class="logo">م</div></div>'
+        + '<div class="company"><span class="av">E</span></div>'
+        + '<div class="groups">' + GROUPS.map(function (g, i) {
+            return '<div class="mz-grp ico' + (g.k && active === g.k ? ' on' : '') + '" data-grp="' + i + '" title="' + g.n + '">' + svg(g.ic) + '</div>';
+          }).join('') + '</div>'
+        + '<div class="foot"><div class="row" data-foot="settings" title="الإعدادات">' + svg(IC.gear) + '</div>'
+        + '<div class="row mz-collapse-row" data-foot="collapse" title="توسيع القائمة الجانبية">'
+        + svg('<path d="M9 6l6 6-6 6"/><path d="M4 4v16"/>') + '</div></div>';
+      document.body.appendChild(side);
+      side.querySelectorAll('.mz-grp').forEach(function (el) {
+        el.addEventListener('click', function () {
+          var g = GROUPS[+el.getAttribute('data-grp')];
+          if (g.k) { go(g.k, g.n, g.n); return; }
+          var first = null;
+          (function find(kids) { (kids || []).forEach(function (k) { if (!first && k.k) first = k; if (k.sub) find(k.sub); }); })(g.kids);
+          if (first) go(first.k, first.n, g.n); else go(null, g.n, g.n);
+        });
+      });
+      side.querySelectorAll('[data-foot]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          var f = el.getAttribute('data-foot');
+          if (f === 'settings') go('#hubsettings', 'الإعدادات', 'الإعدادات');
+          else { document.body.classList.remove('side-collapsed'); LS.set('mz_collapsed', false); render(); }
+        });
+      });
+      return;
+    }
     var groups = GROUPS.map(function (g, i) {
       var isOpen = !!open[g.n];
       var kids = isOpen ? (g.kids || []).map(function (k) { return row(k, i, 0); }).join('') : '';
@@ -195,6 +224,7 @@
         else if (f === 'collapse') {
           document.body.classList.toggle('side-collapsed');
           LS.set('mz_collapsed', document.body.classList.contains('side-collapsed'));
+          render();
         }
         else toast('واجهة English هتتفعّل مع ملفات الترجمة');
       });
