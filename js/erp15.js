@@ -528,32 +528,31 @@
     var label = '';
     for (var i = 0; i < MODS.length; i++) if (MODS[i][0] === modId) label = MODS[i][1];
     if (!label) return false;
-    var screens = [].slice.call(nav.querySelectorAll('.nav-item')).map(function (el) {
-      return { key: el.getAttribute('data-key'), html: el.innerHTML };
-    });
-    if (modId === 'sales') {
-      screens.push({ key: 'salesanalytics', html: '<span class="nav-icon">' + svg_('<path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-4 3 2 5-6"/>') + '</span><span>تحليل المبيعات</span>' });
-      screens.push({ key: 'pricelists', html: '<span class="nav-icon">' + svg_('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/>') + '</span><span>قوائم الأسعار</span>' });
-      screens.push({ key: 'customerstatement', html: '<span class="nav-icon">' + svg_('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h3"/>') + '</span><span>كشف حساب عميل</span>' });
+    E._sbCache = E._sbCache || {};
+    if (!E._sbCache[modId]) {
+      var list = [].slice.call(nav.querySelectorAll('.nav-item')).map(function (el) {
+        return { key: el.getAttribute('data-key'), html: el.innerHTML };
+      });
+      if (modId === 'sales') {
+        list.push({ key: 'salesanalytics', html: '<span class="nav-icon">' + svg_('<path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-4 3 2 5-6"/>') + '</span><span>تحليل المبيعات</span>' });
+        list.push({ key: 'pricelists', html: '<span class="nav-icon">' + svg_('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/>') + '</span><span>قوائم الأسعار</span>' });
+        list.push({ key: 'customerstatement', html: '<span class="nav-icon">' + svg_('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h3"/>') + '</span><span>كشف حساب عميل</span>' });
+      }
+      if (modId === 'purchasing') {
+        list.push({ key: 'purchaseorders', html: '<span class="nav-icon">' + svg_('<path d="M4 6h11l4 4v8H4z"/><path d="M15 6v4h4"/><path d="M8 14h7"/>') + '</span><span>أوامر الشراء</span>' });
+      }
+      E._sbCache[modId] = list;
     }
-    if (modId === 'purchasing') {
-      screens.push({ key: 'purchaseorders', html: '<span class="nav-icon">' + svg_('<path d="M4 6h11l4 4v8H4z"/><path d="M15 6v4h4"/><path d="M8 14h7"/>') + '</span><span>أوامر الشراء</span>' });
-    }
+    var screens = E._sbCache[modId];
     var subs = screens.map(function (s) {
       return '<div class="nav-item e15-sb-sub" data-key="' + s.key + '" onclick="navigate(\'' + s.key + '\')">' + s.html + '</div>';
     }).join('');
-    var html = '<div class="e15-sb-head"><span>' + E.esc(label) + '</span><button title="القائمة">' + svg_('<path d="M4 7h16M4 12h16M4 17h16"/>') + '</button></div>'
+    nav.innerHTML = '<div class="e15-sb-head"><span>' + E.esc(label) + '</span>'
+      + '<button title="القائمة">' + svg_('<path d="M4 7h16M4 12h16M4 17h16"/>') + '</button></div>'
       + '<div class="e15-sb-ws" onclick="navigate(\'desktop\')"><span>جمهور</span>' + svg_('<path d="m6 9 6 6 6-6"/>') + '</div>'
       + '<div class="nav-item e15-sb-home" onclick="navigate(\'desktop\')"><span class="nav-icon">' + svg_('<path d="m4 11 8-7 8 7"/><path d="M6 10v10h12V10"/>') + '</span><span>الصفحة الرئيسية</span></div>'
       + '<div class="e15-sb-sep"></div>'
-      + MODS.map(function (m) {
-          var on = m[0] === modId;
-          return '<div class="nav-item e15-sb-mod' + (on ? ' active' : '') + '" onclick="exOpenModule_(\'' + m[0] + '\')">'
-            + '<span class="nav-icon">' + svg_(MICO[m[0]] || MICO.more) + '</span><span>' + E.esc(m[1]) + '</span>'
-            + (on ? '<span class="e15-sb-chev">' + svg_('<path d="m6 9 6 6 6-6"/>') + '</span>' : '') + '</div>'
-            + (on ? subs : '');
-        }).join('');
-    nav.innerHTML = html;
+      + subs;
     return true;
   };
 
