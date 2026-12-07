@@ -315,7 +315,8 @@
       var meta_ = document.querySelector('.header-meta'); if (meta_) meta_.classList.add('ex-hide');
       var ph_ = document.querySelector('.page-head'); if (ph_) ph_.classList.add('ex-hide');
       Array.prototype.forEach.call(document.querySelectorAll('.header button.icon-btn'), function (e) {
-        if (e.querySelector('svg')) e.classList.add('ex-hide');
+        var tx = (e.textContent || '').trim();
+        if (e.querySelector('svg') || tx === '\u2630') e.classList.add('ex-hide');
       });
       var chip_ = document.querySelector('.ex-user-chip'); if (chip_) chip_.classList.add('ex-avatar-only');
       var hr_ = document.querySelector('.header-right');
