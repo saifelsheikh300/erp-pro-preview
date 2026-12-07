@@ -423,7 +423,7 @@
     + '.doc-empty-ico{font-size:26px;opacity:.85;}'
     + '.doc-life{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 0;}'
     + '.doc-life-step{font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid var(--ex-border);color:var(--ex-muted);}'
-    + '.doc-life-step.on{border-color:var(--ex-primary);color:var(--ex-primary);background:var(--ex-primarySoft);font-weight:700;}'
+    + '.doc-life-step.on{border-color:var(--ex-primary);color:var(--ex-primary);background:var(--ex-primary-soft);font-weight:700;}'
     + '.doc-life-sep{color:var(--ex-muted);font-size:12px;}';
   document.head.appendChild(st);
 })();
