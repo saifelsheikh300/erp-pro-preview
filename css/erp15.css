@@ -243,3 +243,11 @@
 .e15-drawer .bar{height:6px;border-radius:3px;background:#eef0f2;margin-top:12px;overflow:hidden;}
 .e15-drawer .bar i{display:block;height:100%;background:#1f272e;}
 .e15-drawer .df{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid #eef0f2;}
+/* Quotations (ERPNext v15) */
+.e15-qt-strip{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+.e15-qt-pill{background:#f4f5f6;color:#4b5563;border-radius:999px;font-size:11.5px;padding:4px 12px;}
+.e15-qt-pill.warn{background:#fff4e0;color:#a8620a;}
+.e15-qt-pill.ok{background:#e7f6ec;color:#1f7a3f;}
+.e15-qt-hint{font-size:11px;color:#9aa1a9;margin-inline-start:auto;}
+.e15-qt-days{display:block;font-size:10.5px;color:#9aa1a9;margin-top:2px;}
+.e15-qt-days.warn{color:#c2410c;}
