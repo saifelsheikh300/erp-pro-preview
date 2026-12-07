@@ -371,3 +371,43 @@
 .e15-ex-side .row .b{height:5px; background:#eef0f2; border-radius:3px; overflow:hidden;}
 .e15-ex-side .row .b i{display:block; height:100%; background:#1f272e;}
 .e15-ex-side .row:hover .b i{background:#2f3a44;}
+
+/* ---- Stock balance ---- */
+.e15-stk-strip{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:12px;}
+.e15-stk-strip .i{background:#fff; border:1px solid #eef0f2; border-radius:9px; padding:10px 13px;}
+.e15-stk-strip .i span{display:block; font-size:11.5px; color:#8b9198; margin-bottom:4px;}
+.e15-stk-strip .i b{font-size:15px; font-weight:600; color:#1f272e;}
+.e15-stk-strip .i.warn b{color:#b91c1c;}
+.e15-stk-filters{display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap;}
+.e15-stk-chip{border:1px solid #dfe3e7; background:#fff; border-radius:7px; padding:6px 11px; font-family:inherit; font-size:12.2px; color:#4a545e; cursor:pointer;}
+.e15-stk-chip.on{background:#1f272e; border-color:#1f272e; color:#fff;}
+.e15-stk-hint{font-size:11.8px; color:#8b9198;}
+.e15-stk-tbl th{background:#fafbfc; font-size:11.5px; color:#6b737b; font-weight:600; text-align:right; padding:9px 12px; border-bottom:1px solid #eef0f2; white-space:nowrap;}
+.e15-stk-tbl td{padding:8px 12px; border-bottom:1px solid #f5f6f7; font-size:12.6px; color:#28313a;}
+.e15-stk-tbl td.b{font-weight:600; color:#1f272e;}
+.e15-stk-tbl tr.low td{background:#fffafa;}
+.e15-stk-item{display:flex; align-items:center; gap:7px;}
+.e15-stk-flag{font-size:10.5px; background:#fdecec; color:#a52020; border-radius:9px; padding:1px 7px;}
+/* ---- Warehouses ---- */
+.e15-wh-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:12px;}
+.e15-wh-card{background:#fff; border:1px solid #eef0f2; border-radius:10px; padding:14px 15px;}
+.e15-wh-card .top{display:flex; align-items:center; justify-content:space-between; gap:8px;}
+.e15-wh-card .n{font-size:13.5px; font-weight:600; color:#1f272e;}
+.e15-wh-card .kind{font-size:11px; background:#f1f3f5; color:#5c666f; border-radius:9px; padding:2px 8px;}
+.e15-wh-card .addr{font-size:11.8px; color:#8b9198; margin-top:5px;}
+.e15-wh-card .fill{display:flex; align-items:center; gap:8px; margin-top:12px;}
+.e15-wh-card .bar{flex:1; height:6px; background:#eef0f2; border-radius:3px; overflow:hidden;}
+.e15-wh-card .bar i{display:block; height:100%; background:#1f272e;}
+.e15-wh-card .bar i.hi{background:#b45309;}
+.e15-wh-card .fill span{font-size:11.5px; color:#6b737b; white-space:nowrap;}
+.e15-wh-card .foot{display:flex; align-items:center; justify-content:space-between; margin-top:12px; padding-top:10px; border-top:1px solid #f5f6f7; font-size:11.8px; color:#6b737b;}
+.e15-wh-card .foot a{cursor:pointer; color:#1f272e; text-decoration:underline; text-underline-offset:2px;}
+/* ---- Recycle bin ---- */
+.e15-rb-note{font-size:12px; color:#6b737b; background:#f7f8f9; border:1px solid #eef0f2; border-radius:8px; padding:9px 12px; margin-bottom:12px;}
+.e15-rb-list{display:flex; flex-direction:column; gap:8px;}
+.e15-rb-row{display:grid; grid-template-columns:1fr 160px 100px; align-items:center; gap:10px; background:#fff; border:1px solid #eef0f2; border-radius:9px; padding:11px 14px;}
+.e15-rb-row .ref{font-size:13px; font-weight:600; color:#1f272e;}
+.e15-rb-row .meta{font-size:11.8px; color:#8b9198; margin-top:3px;}
+.e15-rb-row .why{font-size:12px; color:#5c666f;}
+.e15-rb-row button{border:1px solid #dfe3e7; background:#fff; border-radius:6px; padding:5px 12px; font-family:inherit; font-size:11.8px; color:#28313a; cursor:pointer;}
+.e15-rb-row button:hover{background:#f4f6f8;}
