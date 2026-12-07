@@ -374,7 +374,7 @@
       + field_('الحالة', 'f_status', r.status, { options: [['draft', 'مسودة'], ['unpaid', 'غير مدفوع'], ['paid', 'مدفوع'], ['overdue', 'متأخر']] })
       + '</div></div>'
       + '<div class="e15-sec"><div class="e15-sec-h">العملة وقائمة الأسعار</div><div class="e15-grid">'
-      + field_('العملة', 'f_cur', 'EGP', { options: [['EGP', 'جنيه مصري (EGP)'], ['USD', 'دولار (USD)']] })
+      + field_('العملة', 'f_cur', 'EGP', { options: [['ج.م', 'جنيه مصري (ج.م)'], ['USD', 'دولار (USD)']] })
       + field_('قائمة الأسعار', 'f_pl', 'Standard Selling', { options: [['std', 'Standard Selling']] })
       + '</div></div>'
       + '<div class="e15-sec"><div class="e15-sec-h">الأصناف</div>'
@@ -1239,13 +1239,16 @@
   /* ---------------- Price Lists (ERPNext v15: قوائم الأسعار) ---------------- */
   var PL = { active: 0 };
   function plSeed_() {
-    if (S.priceLists && S.priceLists.length) return S.priceLists;
+    if (S.priceLists && S.priceLists.length) {
+      S.priceLists.forEach(function (l) { if (l.cur === 'EGP') l.cur = 'ج.م'; });
+      return S.priceLists;
+    }
     var base = (typeof PROD !== 'undefined' ? PROD : []).map(function (p) { return { n: p.n, p: p.p }; });
     S.priceLists = [
-      { name: 'قائمة أسعار البيع القياسية', cur: 'EGP', kind: 'بيع', items: base.map(function (x) { return { n: x.n, p: x.p }; }) },
-      { name: 'قائمة أسعار التجزئة', cur: 'EGP', kind: 'بيع', items: base.map(function (x) { return { n: x.n, p: Math.round(x.p * 1.15) }; }) },
-      { name: 'أسعار الجملة', cur: 'EGP', kind: 'بيع', items: base.map(function (x) { return { n: x.n, p: Math.round(x.p * 0.85) }; }) },
-      { name: 'أسعار الشراء', cur: 'EGP', kind: 'شراء', items: base.map(function (x) { return { n: x.n, p: Math.round(x.p * 0.7) }; }) }
+      { name: 'قائمة أسعار البيع القياسية', cur: 'ج.م', kind: 'بيع', items: base.map(function (x) { return { n: x.n, p: x.p }; }) },
+      { name: 'قائمة أسعار التجزئة', cur: 'ج.م', kind: 'بيع', items: base.map(function (x) { return { n: x.n, p: Math.round(x.p * 1.15) }; }) },
+      { name: 'أسعار الجملة', cur: 'ج.م', kind: 'بيع', items: base.map(function (x) { return { n: x.n, p: Math.round(x.p * 0.85) }; }) },
+      { name: 'أسعار الشراء', cur: 'ج.م', kind: 'شراء', items: base.map(function (x) { return { n: x.n, p: Math.round(x.p * 0.7) }; }) }
     ];
     saveS_(S);
     return S.priceLists;
