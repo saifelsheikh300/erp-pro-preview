@@ -34,13 +34,23 @@
   function int_(n) { return (Number(n) || 0).toLocaleString('en-US'); }
   E.money = function (n, cur) { return '<span class="e15-ltr" dir="ltr"><bdi>' + (cur || 'ج.م') + '</bdi> ' + nf_(n) + '</span>'; };
   E.moneyPlain = function (n) { return nf_(n); };
-  E.date = function (d) {
-    if (!d) return '';
-    var x = (d instanceof Date) ? d : new Date(d);
-    if (isNaN(x.getTime())) return String(d);
+  E.fmtDate = function (d) {
+    if (d === null || d === undefined || d === '') return '';
     var p = function (v) { return (v < 10 ? '0' : '') + v; };
-    return p(x.getDate()) + '-' + p(x.getMonth() + 1) + '-' + x.getFullYear();
+    if (d instanceof Date) {
+      if (isNaN(d.getTime())) return '';
+      return p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + d.getFullYear();
+    }
+    var s = String(d).trim();
+    var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return p(+m[3]) + '-' + p(+m[2]) + '-' + m[1];
+    m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+    if (m) return p(+m[1]) + '-' + p(+m[2]) + '-' + m[3];
+    var x = new Date(s);
+    if (!isNaN(x.getTime())) return p(x.getDate()) + '-' + p(x.getMonth() + 1) + '-' + x.getFullYear();
+    return s;
   };
+  E.date = E.fmtDate;
   E.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
 
   /* ---------------- status chips (clear Arabic, not ERPNext's bad strings) ---------------- */
@@ -1212,6 +1222,24 @@
           try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'pos'); }); } catch (e) {}
           return E.pos();
         }
+        if (key === 'accounts') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'accounts'); }); } catch (e) {}
+          return E.accounts();
+        }
+        if (key === 'trialbalance') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'trialbalance'); }); } catch (e) {}
+          return E.trialbalance();
+        }
+        if (key === 'balancesheet') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'balancesheet'); }); } catch (e) {}
+          return E.balancesheet();
+        }
         if (key === 'inventory') {
           document.body.classList.remove('ex-noside');
           if (curWs) E.sidebar(curWs);
@@ -1936,6 +1964,211 @@
         }).join('') + '</div>' : '<div class="e15-pr-empty">السلة فاضية — مفيش مستندات محذوفة</div>')
       + '</div>';
     return true;
+  };
+
+  /* ---------------- Accounting: chart of accounts, trial balance, balance sheet ---------------- */
+  function accTree_() {
+    if (S.coa && S.coa.length) return S.coa;
+    S.coa = [
+      { id: 'a1', n: 'الأصول', p: null, t: 'group' },
+      { id: 'a11', n: 'الأصول المتداولة', p: 'a1', t: 'group' },
+      { id: 'a111', n: 'النقدية بالخزينة', p: 'a11', t: 'asset', d: 128400, c: 0 },
+      { id: 'a112', n: 'البنك الأهلي — حساب جاري', p: 'a11', t: 'asset', d: 640000, c: 120000 },
+      { id: 'a113', n: 'العملاء (المدينون)', p: 'a11', t: 'asset', d: 487000, c: 0 },
+      { id: 'a114', n: 'المخزون', p: 'a11', t: 'asset', d: 362210, c: 0 },
+      { id: 'a12', n: 'الأصول الثابتة', p: 'a1', t: 'group' },
+      { id: 'a121', n: 'أثاث ومعدات', p: 'a12', t: 'asset', d: 260000, c: 0 },
+      { id: 'a122', n: 'مجمع الإهلاك', p: 'a12', t: 'asset', d: 0, c: 52000 },
+      { id: 'l1', n: 'الالتزامات', p: null, t: 'group' },
+      { id: 'l11', n: 'الموردون (الدائنون)', p: 'l1', t: 'liab', d: 0, c: 214500 },
+      { id: 'l12', n: 'مصروفات مستحقة', p: 'l1', t: 'liab', d: 0, c: 11370 },
+      { id: 'e1', n: 'حقوق الملكية', p: null, t: 'group' },
+      { id: 'e11', n: 'رأس المال', p: 'e1', t: 'equity', d: 0, c: 900000 },
+      { id: 'e12', n: 'أرباح محتجزة', p: 'e1', t: 'equity', d: 0, c: 186940 },
+      { id: 'r1', n: 'الإيرادات', p: null, t: 'group' },
+      { id: 'r11', n: 'إيرادات المبيعات', p: 'r1', t: 'income', d: 0, c: 1286000 },
+      { id: 'r12', n: 'إيرادات أخرى', p: 'r1', t: 'income', d: 0, c: 24500 },
+      { id: 'x1', n: 'المصروفات', p: null, t: 'group' },
+      { id: 'x11', n: 'تكلفة المبيعات', p: 'x1', t: 'expense', d: 742000, c: 0 },
+      { id: 'x12', n: 'الرواتب والأجور', p: 'x1', t: 'expense', d: 276000, c: 0 },
+      { id: 'x13', n: 'الإيجارات', p: 'x1', t: 'expense', d: 105000, c: 0 },
+      { id: 'x14', n: 'كهرباء ومياه', p: 'x1', t: 'expense', d: 14970, c: 0 },
+      { id: 'x15', n: 'مصروفات أخرى', p: 'x1', t: 'expense', d: 27800, c: 0 }
+    ];
+    saveS_(S);
+    return S.coa;
+  }
+  function accChildren_(pid) { return accTree_().filter(function (a) { return a.p === pid; }); }
+  function accSum_(id) {
+    var kids = accChildren_(id);
+    if (!kids.length) {
+      var me = accTree_().filter(function (a) { return a.id === id; })[0] || { d: 0, c: 0 };
+      return { d: me.d || 0, c: me.c || 0 };
+    }
+    return kids.reduce(function (s, k) {
+      var r = accSum_(k.id);
+      return { d: s.d + r.d, c: s.c + r.c };
+    }, { d: 0, c: 0 });
+  }
+  var ACC_LBL = { asset: 'أصل', liab: 'التزام', equity: 'حقوق ملكية', income: 'إيراد', expense: 'مصروف', group: 'مجموعة' };
+
+  E.accounts = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var open = E._accOpen || (E._accOpen = { a1: true, a11: true, l1: true, e1: true, r1: true, x1: true });
+    function row_(a, lvl) {
+      var kids = accChildren_(a.id);
+      var s = accSum_(a.id);
+      var net = s.d - s.c;
+      var caret = kids.length
+        ? '<span class="e15-ac-caret' + (open[a.id] ? ' open' : '') + '" onclick="ERP15.acToggle(\'' + a.id + '\')">' + svg_('<path d="m9 6 6 6-6 6"/>') + '</span>'
+        : '<span class="e15-ac-caret ph"></span>';
+      return '<div class="e15-ac-row l' + lvl + (kids.length ? ' grp' : '') + '">'
+        + '<div class="nm" style="padding-right:' + (10 + lvl * 18) + 'px">' + caret + '<span>' + E.esc(a.n) + '</span>'
+        + '<span class="tp">' + (ACC_LBL[a.t] || '') + '</span></div>'
+        + '<div class="dr">' + (s.d ? E.money(s.d) : '') + '</div>'
+        + '<div class="cr">' + (s.c ? E.money(s.c) : '') + '</div>'
+        + '<div class="bal">' + E.money(Math.abs(net)) + '</div></div>'
+        + (kids.length && open[a.id] ? kids.map(function (k) { return row_(k, lvl + 1); }).join('') : '');
+    }
+    var roots = accTree_().filter(function (a) { return !a.p; });
+    var totD = accTree_().filter(function (a) { return !accChildren_(a.id).length; }).reduce(function (s, a) { return s + a.d; }, 0);
+    var totC = accTree_().filter(function (a) { return !accChildren_(a.id).length; }).reduce(function (s, a) { return s + a.c; }, 0);
+    box.innerHTML = '<div class="e15-page e15-ac">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'accounting\')">المحاسبة</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">شجرة الحسابات ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.acExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-ib" onclick="ERP15.accounts()">' + I.refresh + '</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.acToast()">' + I.plus + 'حساب جديد</button>'
+      + '</div></div>'
+      + '<div class="e15-ac-head"><div class="nm">الحساب</div><div class="dr">مدين</div><div class="cr">دائن</div><div class="bal">الرصيد</div></div>'
+      + '<div class="e15-ac-list">' + roots.map(function (a) { return row_(a, 0); }).join('') + '</div>'
+      + '<div class="e15-ac-foot"><span>إجمالي الحركة</span><b>مدين ' + E.money(totD) + '</b><b>دائن ' + E.money(totC) + '</b></div>'
+      + '</div>';
+    return true;
+  };
+  E.acToggle = function (id) {
+    E._accOpen = E._accOpen || {};
+    E._accOpen[id] = !E._accOpen[id];
+    E.accounts();
+  };
+  E.acExport = function () {
+    var rows = [];
+    (function walk(pid, lvl) {
+      accTree_().filter(function (a) { return a.p === pid; }).forEach(function (a) {
+        var s = accSum_(a.id);
+        rows.push([new Array(lvl + 1).join('  ') + a.n, ACC_LBL[a.t] || '', Math.round(s.d * 100) / 100, Math.round(s.c * 100) / 100, Math.round(Math.abs(s.d - s.c) * 100) / 100]);
+        walk(a.id, lvl + 1);
+      });
+    })(null, 0);
+    return E.exportSheet('chart-of-accounts', 'شجرة الحسابات', ['الحساب', 'النوع', 'مدين', 'دائن', 'الرصيد'], [38, 14, 16, 16, 16], rows);
+  };
+  E.acToast = function () {
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'إضافة حساب متاحة في النسخة الحقيقية — المعاينة على وضع تجريبي.';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
+  };
+
+  /* ---------------- Trial balance (ERPNext v15: ميزان المراجعة) ---------------- */
+  E.trialbalance = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var leaves = accTree_().filter(function (a) { return !accChildren_(a.id).length; });
+    var rows = leaves.map(function (a) {
+      var net = a.d - a.c;
+      return { n: a.n, d: a.d, c: a.c, bal: net, side: net >= 0 ? 'مدين' : 'دائن' };
+    });
+    var td = rows.reduce(function (s, r) { return s + r.d; }, 0);
+    var tc = rows.reduce(function (s, r) { return s + r.c; }, 0);
+    box.innerHTML = '<div class="e15-page e15-tb">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'accounting\')">المحاسبة</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">ميزان المراجعة ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.tbExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-ib" onclick="ERP15.trialbalance()">' + I.refresh + '</button>'
+      + '</div></div>'
+      + '<div class="e15-tb-bar"><span class="t">من 01-01-2026 إلى 31-12-2026</span>'
+      + '<span class="b' + (Math.round(td) === Math.round(tc) ? ' ok' : ' bad') + '">'
+      + (Math.round(td) === Math.round(tc) ? 'الميزان متوازن' : 'الميزان غير متوازن') + '</span></div>'
+      + '<div class="e15-so-tblwrap"><table class="e15-tbl e15-tb-tbl"><thead><tr>'
+      + '<th>الحساب</th><th class="num">مدين</th><th class="num">دائن</th><th class="num">الرصيد</th><th>الطبيعة</th></tr></thead><tbody>'
+      + rows.map(function (r) {
+          return '<tr><td>' + E.esc(r.n) + '</td>'
+            + '<td class="num">' + (r.d ? E.money(r.d) : '') + '</td>'
+            + '<td class="num">' + (r.c ? E.money(r.c) : '') + '</td>'
+            + '<td class="num b">' + E.money(Math.abs(r.bal)) + '</td>'
+            + '<td class="' + (r.side === 'مدين' ? 'dr' : 'cr') + '">' + r.side + '</td></tr>';
+        }).join('')
+      + '</tbody><tfoot><tr><td>الإجمالي</td><td class="num">' + E.money(td) + '</td>'
+      + '<td class="num">' + E.money(tc) + '</td><td></td><td></td></tr></tfoot></table></div></div>';
+    return true;
+  };
+  E.tbExport = function () {
+    var leaves = accTree_().filter(function (a) { return !accChildren_(a.id).length; });
+    return E.exportSheet('trial-balance', 'ميزان المراجعة', ['الحساب', 'مدين', 'دائن', 'الرصيد'],
+      [34, 16, 16, 16],
+      leaves.map(function (a) { return [a.n, Math.round(a.d * 100) / 100, Math.round(a.c * 100) / 100, Math.round(Math.abs(a.d - a.c) * 100) / 100]; }));
+  };
+
+  /* ---------------- Balance sheet (ERPNext v15: الميزانية العمومية) ---------------- */
+  E.balancesheet = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    function grp_(rootId) {
+      var root = accTree_().filter(function (a) { return a.id === rootId; })[0];
+      var kids = accChildren_(rootId);
+      var lines = kids.map(function (k) {
+        var s = accSum_(k.id);
+        return { n: k.n, v: Math.abs(s.d - s.c) };
+      });
+      var total = kids.reduce(function (s, k) { var r = accSum_(k.id); return s + Math.abs(r.d - r.c); }, 0);
+      return { title: root ? root.n : '', lines: lines, total: total };
+    }
+    var assets = grp_('a1');
+    var liab = grp_('l1');
+    var eq = grp_('e1');
+    var pl = (function () {
+      var inc = accSum_('r1'), exp = accSum_('x1');
+      return Math.abs(inc.c - inc.d) - Math.abs(exp.d - exp.c);
+    })();
+    var rightTotal = liab.total + eq.total + pl;
+    box.innerHTML = '<div class="e15-page e15-bs">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'accounting\')">المحاسبة</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">الميزانية العمومية ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.bsExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-ib" onclick="ERP15.balancesheet()">' + I.refresh + '</button>'
+      + '</div></div>'
+      + '<div class="e15-bs-date">كما في 31-12-2026</div>'
+      + '<div class="e15-bs-grid">'
+      + '<div class="e15-bs-col"><div class="h">الأصول</div>'
+      + assets.lines.map(function (l) { return '<div class="r"><span>' + E.esc(l.n) + '</span><b>' + E.money(l.v) + '</b></div>'; }).join('')
+      + '<div class="t"><span>إجمالي الأصول</span><b>' + E.money(assets.total) + '</b></div></div>'
+      + '<div class="e15-bs-col"><div class="h">الالتزامات وحقوق الملكية</div>'
+      + liab.lines.map(function (l) { return '<div class="r"><span>' + E.esc(l.n) + '</span><b>' + E.money(l.v) + '</b></div>'; }).join('')
+      + eq.lines.map(function (l) { return '<div class="r"><span>' + E.esc(l.n) + '</span><b>' + E.money(l.v) + '</b></div>'; }).join('')
+      + '<div class="r"><span>صافي ربح الفترة</span><b>' + E.money(pl) + '</b></div>'
+      + '<div class="t"><span>الإجمالي</span><b>' + E.money(rightTotal) + '</b></div></div>'
+      + '</div>'
+      + '<div class="e15-bs-check' + (Math.round(assets.total) === Math.round(rightTotal) ? ' ok' : ' bad') + '">'
+      + (Math.round(assets.total) === Math.round(rightTotal) ? 'الميزانية متوازنة' : 'فرق في الميزانية: ' + E.money(Math.abs(assets.total - rightTotal))) + '</div>'
+      + '</div>';
+    return true;
+  };
+  E.bsExport = function () {
+    var rows = [];
+    ['a1', 'l1', 'e1'].forEach(function (rootId) {
+      var root = accTree_().filter(function (a) { return a.id === rootId; })[0];
+      rows.push([root ? root.n : '', '', '']);
+      accChildren_(rootId).forEach(function (k) {
+        var s = accSum_(k.id);
+        rows.push([k.n, Math.round(Math.abs(s.d - s.c) * 100) / 100, '']);
+      });
+    });
+    return E.exportSheet('balance-sheet', 'الميزانية العمومية', ['البند', 'المبلغ', ''], [36, 18, 10], rows);
   };
 
   /* ---------------- emoji -> line SVG icons + required asterisk ---------------- */
