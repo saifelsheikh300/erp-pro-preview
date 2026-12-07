@@ -156,12 +156,12 @@
   var MODULES = [
     { id: 'overview',   label: 'نظرة عامة',      icon: '🏠', keys: ['desktop', 'dashboard'] },
     { id: 'accounting', label: 'المحاسبة',        icon: '🧮', keys: ['journal', 'accounts', 'trialbalance', 'balancesheet', 'openingbalances', 'periods', 'treasury', 'checks', 'capital', 'otherrevenue', 'pettycash', 'advancesloans', 'costcenters', 'currencies'] },
-    { id: 'sales',      label: 'المبيعات',        icon: '💰', keys: ['pos', 'sales', 'orders', 'invoices'] },
+    { id: 'sales',      label: 'المبيعات',        icon: '💰', keys: ['pos', 'sales', 'orders', 'invoices', 'priceLists', 'customerstatement'] },
     { id: 'purchasing', label: 'المشتريات',       icon: '🚚', keys: ['suppliers', 'purchaserequests', 'expenses'] },
     { id: 'inventory',  label: 'المخازن',         icon: '📦', keys: ['inventory', 'warehouses', 'recyclebin'] },
     { id: 'assets',     label: 'الأصول الثابتة',   icon: '🏗️', keys: ['fixedassets'] },
     { id: 'hr',         label: 'الموارد البشرية',  icon: '👥', keys: ['hr'] },
-    { id: 'reports',    label: 'التقارير',        icon: '📈', keys: ['reports'] },
+    { id: 'reports',    label: 'التقارير',        icon: '📈', keys: ['reports', 'agingreport'] },
     { id: 'admin',      label: 'الإدارة',         icon: '⚙️', keys: ['users', 'auditlog', 'settings'] }
   ];
   var SOON = [
