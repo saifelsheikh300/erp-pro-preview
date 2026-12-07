@@ -59,7 +59,7 @@
     + '.ex-btn.danger{background:#b91c1c;border-color:transparent;color:#fff;}'
     + '.ex-btn:disabled{opacity:.4;cursor:not-allowed;}'
     // ===== شريط الفلاتر =====
-    + '.ex-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border:1px solid var(--ex-border);border-radius:10px;background:var(--ex-panel);margin-bottom:12px;width:100%;box-sizing:border-box;justify-content:flex-start;}.ex-bar input::placeholder{color:var(--ex-muted);opacity:1;}'
+    + '.ex-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border:1px solid var(--ex-border);border-radius:10px;background:var(--ex-panel);margin-bottom:12px;width:100%;box-sizing:border-box;justify-content:flex-start;}.ex-bar input::placeholder{color:var(--ex-muted);opacity:1;}.erp-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--ex-border);border-radius:10px;background:var(--ex-panel);margin-bottom:12px;}.erp-toolbar .field{margin:0;}.erp-toolbar .field label{font-size:12px;color:var(--ex-muted);}.erp-toolbar select{padding:7px 10px;border-radius:8px;border:1px solid var(--ex-borderStrong);background:var(--ex-inputBg);color:inherit;font-family:inherit;font-size:13px;}.erp-toolbar .hint{font-size:12px;color:var(--ex-muted);}'
     + '.ex-bar input[type=text],.ex-bar select,.ex-bar input[type=number]{padding:7px 10px;border-radius:8px;border:1px solid var(--ex-borderStrong);background:var(--ex-inputBg);color:inherit;font-family:inherit;font-size:13px;}'
     + '.ex-bar .ex-lbl{font-size:12px;color:var(--ex-muted);margin-inline-end:2px;}'
     + '.ex-bar .cs-wrap{max-width:230px;min-width:170px;flex:0 0 auto;}'
@@ -325,11 +325,21 @@
       else if (/danger|warn|error|late|overdue|cancel/i.test(p.className)) p.classList.add('ex-pill', 'warn');
       else p.classList.add('ex-pill', 'draft');
     }
+    try {
+      if (!c.querySelector('.ex-head') && window.PAGE_META && window.__exPage_ && window.PAGE_META[window.__exPage_]) {
+        var mt = window.PAGE_META[window.__exPage_];
+        var hd = document.createElement('div');
+        hd.className = 'ex-head';
+        hd.innerHTML = '<div><div class="ex-ttl">' + (mt[0] || '') + '</div><div class="ex-sub">' + (mt[1] || '') + '</div></div>';
+        c.insertBefore(hd, c.firstChild);
+      }
+    } catch (e) {}
   }
   window.exDecorate_ = decorateContent_;
 
   var origNav = window.navigate;
   window.navigate = function (key) {
+    try { window.__exPage_ = key; } catch (e) {}
     if (key === 'desktop') {
       deskModule = null;
       try { state.currentPage = 'desktop'; } catch (e) {}
