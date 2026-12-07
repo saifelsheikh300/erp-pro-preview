@@ -77,10 +77,10 @@
     + '.ex-tbl td.num,.ex-tbl th.num{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700;}'
     + '.ex-tbl tfoot td{padding:10px;border-top:2px solid var(--ex-borderStrong);font-weight:700;}'
     // ===== بادجات: أخضر/أحمر للأرقام والحالات بس =====
-    + '.ex-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid transparent;}'
-    + '.ex-pill.ok{background:var(--ex-okBg);color:var(--ex-okFg);border-color:var(--ex-okBd);}'
-    + '.ex-pill.warn{background:var(--ex-warnBg);color:var(--ex-warnFg);border-color:var(--ex-warnBd);}'
-    + '.ex-pill.draft{background:var(--ex-draftBg);color:var(--ex-draftFg);border-color:var(--ex-draftBd);}'
+    + '.ex-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid transparent!important;box-shadow:none!important;line-height:1.6;}'
+    + '.ex-pill.ok{background:var(--ex-okBg)!important;color:var(--ex-okFg)!important;border-color:var(--ex-okBd)!important;}'
+    + '.ex-pill.warn{background:var(--ex-warnBg)!important;color:var(--ex-warnFg)!important;border-color:var(--ex-warnBd)!important;}'
+    + '.ex-pill.draft{background:var(--ex-draftBg)!important;color:var(--ex-draftFg)!important;border-color:var(--ex-draftBd)!important;}'
     // ===== شريط الصفحات =====
     + '.ex-pager{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 2px;font-size:12px;}'
     + '.ex-pager .sp{color:var(--ex-muted);}'
