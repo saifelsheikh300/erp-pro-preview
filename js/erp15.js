@@ -541,13 +541,26 @@
     128722: svg_('<circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/><path d="M3 4h2l2.4 10h10L20 7H6"/>'),
     128221: svg_('<path d="M5 4h11l3 3v13H5z"/><path d="M9 10h7M9 14h5"/>'),
     128184: svg_('<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10h4a1.8 1.8 0 0 1 0 3.6h-4"/>'),
+    128212: svg_('<path d="M6 3h11l3 3v15H6z"/><path d="M9 8h8M9 12h8M9 16h5"/>'),
+    9878: svg_('<path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7 2 14h6z"/><path d="M19 7l-3 7h6z"/><path d="M8 21h8"/>'),
+    127963: svg_('<path d="M3 9 12 4l9 5"/><path d="M5 10v9M9.5 10v9M14.5 10v9M19 10v9"/><path d="M3 20h18"/>'),
+    128194: svg_('<path d="M3 7h6l2 2h10v10H3z"/><path d="M3 7V5h5l2 2"/>'),
+    128209: svg_('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 13h5M10 17h5"/>'),
+    129309: svg_('<circle cx="12" cy="12" r="7"/><path d="M12 8v8M10 10h3a1.6 1.6 0 0 1 0 3.2h-3M10 13.2h3a1.6 1.6 0 0 1 0 3.2h-3"/>'),
+    128091: svg_('<path d="M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M8 8V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M9 12h6"/>'),
+    129330: svg_('<path d="M4 7h16v12H4z"/><path d="M4 11h16"/><circle cx="12" cy="15" r="2"/>'),
+    127919: svg_('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
+    128177: svg_('<path d="M5 4h9l5 5v11H5z"/><path d="M8 12h6M8 16h4"/><path d="m14 4 5 5"/>'),
+    128214: svg_('<path d="M4 5h8a2 2 0 0 1 2 2v13H6a2 2 0 0 1-2-2z"/><path d="M20 5h-6a2 2 0 0 0-2 2v13h6a2 2 0 0 0 2-2z"/>'),
   };
   function icons_(root) {
     (root || document).querySelectorAll('.nav-icon, .ex-mod-ico, .ex-ws-ico, .ex-gh-ico, .ex-t-ico, .ex-rail-i, .ex-um-ico').forEach(function (el) {
       if (el.getAttribute('data-e15ico')) return;
       var t = (el.textContent || '').trim();
       if (!t) return;
-      var d = EMO[t.codePointAt(0)];
+      var cp = t.codePointAt(0);
+      var d = EMO[cp];
+      if (!d && cp >= 8192) d = svg_('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h5"/>');
       if (!d) return;
       el.innerHTML = d;
       el.setAttribute('data-e15ico', '1');
