@@ -516,6 +516,9 @@
     var screens = [].slice.call(nav.querySelectorAll('.nav-item')).map(function (el) {
       return { key: el.getAttribute('data-key'), html: el.innerHTML };
     });
+    if (modId === 'sales') {
+      screens.push({ key: 'salesanalytics', html: '<span class="nav-icon">' + svg_('<path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-4 3 2 5-6"/>') + '</span><span>تحليل المبيعات</span>' });
+    }
     var subs = screens.map(function (s) {
       return '<div class="nav-item e15-sb-sub" data-key="' + s.key + '" onclick="navigate(\'' + s.key + '\')">' + s.html + '</div>';
     }).join('');
@@ -532,6 +535,140 @@
         }).join('');
     nav.innerHTML = html;
     return true;
+  };
+
+  /* ---------------- Sales Analytics (ERPNext: المبيعات › تحليل المبيعات) ---------------- */
+  var SA = { from: '', to: '', customer: '', period: 'شهريا', value: 'فاتورة مبيعات', mode: 'الكل' };
+  var EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var LINE_C = ['#e879a6', '#4c8bf5', '#7f9f3f'];
+  E.lines = function (el, series, labels) {
+    if (!el) return;
+    var w = el.clientWidth || 900, h = 230, padR = 52, padB = 30, padT = 14, padL = 12;
+    var max = 0;
+    series.forEach(function (s) { s.v.forEach(function (v) { if (v > max) max = v; }); });
+    var step = Math.pow(10, Math.floor(Math.log(max || 1) / Math.LN10));
+    var nice = Math.ceil((max || 1) / (step * 3)) * step * 3;
+    var iw = w - padR - padL, ih = h - padT - padB;
+    var x = function (i) { return padL + (iw / Math.max(1, labels.length - 1)) * i; };
+    var y = function (v) { return padT + ih - (ih * (v / nice)); };
+    var out = ['<svg class="e15-line" viewBox="0 0 ' + w + ' ' + h + '">'];
+    for (var g = 0; g <= 3; g++) {
+      var gy = padT + ih * (g / 3), gv = nice * (3 - g) / 3;
+      out.push('<line class="grid" x1="' + padL + '" x2="' + (w - padR) + '" y1="' + gy + '" y2="' + gy + '"/>');
+      out.push('<text class="axis" x="' + (w - padR + 6) + '" y="' + (gy + 3) + '">' + int_(Math.round(gv)) + ' ج</text>');
+    }
+    labels.forEach(function (l, i) {
+      out.push('<text class="axis x" x="' + x(i).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle">' + E.esc(l) + '</text>');
+    });
+    series.forEach(function (s, si) {
+      var d = s.v.map(function (v, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); }).join(' ');
+      out.push('<path d="' + d + '" fill="none" stroke="' + LINE_C[si % 3] + '" stroke-width="1.6"/>');
+      s.v.forEach(function (v, i) {
+        out.push('<circle cx="' + x(i).toFixed(1) + '" cy="' + y(v).toFixed(1) + '" r="1.8" fill="' + LINE_C[si % 3] + '"/>');
+      });
+    });
+    out.push('</svg>');
+    el.innerHTML = out.join('');
+  };
+  function saData_() {
+    var rows = (S.invoices || []).filter(function (r) {
+      var d = r.date || '';
+      if (SA.from && d < SA.from) return false;
+      if (SA.to && d > SA.to) return false;
+      return true;
+    });
+    var names = [];
+    rows.forEach(function (r) { if (r.customer && names.indexOf(r.customer) < 0) names.push(r.customer); });
+    (S.customers || []).forEach(function (c) { if (names.indexOf(c.name) < 0 && names.length < 3) names.push(c.name); });
+    if (SA.customer && SA.customer !== 'الكل') names = names.filter(function (n) { return n === SA.customer; });
+    var series = names.slice(0, 3).map(function (n) {
+      var v = EN_MONTHS.map(function (_, mi) {
+        return rows.filter(function (r) { return r.customer === n; }).reduce(function (s, r) {
+          var d = new Date(r.date); return s + ((!isNaN(d) && d.getMonth() === mi) ? E.total(r) : 0);
+        }, 0);
+      });
+      return { name: n, v: v };
+    });
+    return { names: names.slice(0, 3), series: series };
+  }
+  E.salesAnalytics = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var d = saData_();
+    var labels = EN_MONTHS.map(function (m) { return m + ' 2026'; });
+    var custOpts = ['الكل'].concat((S.customers || []).map(function (c) { return c.name; })).map(function (n) {
+      return '<option' + (n === (SA.customer || 'الكل') ? ' selected' : '') + '>' + E.esc(n) + '</option>';
+    }).join('');
+    var sel = function (opts, cur, onch) {
+      return '<select class="e15-pill" onchange="' + onch + '">' + opts.map(function (o) {
+        return '<option' + (o === cur ? ' selected' : '') + '>' + E.esc(o) + '</option>';
+      }).join('') + '</select>';
+    };
+    var tblHead = '<tr><th class="idx"></th><th class="ck"><input type="checkbox" class="e15-cb"></th><th>العميل</th><th>اسم العميل</th>'
+      + labels.map(function (l) { return '<th class="num">' + l + '</th>'; }).join('') + '</tr>';
+    var tblBody = d.series.map(function (s, i) {
+      return '<tr><td class="idx">' + (i + 1) + '</td><td class="ck"><input type="checkbox" class="e15-cb"></td>'
+        + '<td>' + E.esc(s.name) + '</td><td>' + E.esc(s.name) + '</td>'
+        + s.v.map(function (v) { return '<td class="num"><span dir="ltr" class="e15-ltr">' + v.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + '</span></td>'; }).join('')
+        + '</tr>';
+    }).join('');
+    var tot = labels.map(function (_, i) { return d.series.reduce(function (s, x) { return s + x.v[i]; }, 0); });
+    var tblFoot = '<tr class="tot"><td class="idx"></td><td class="ck"></td><td colspan="2">الإجمالي غير مفلتر</td>'
+      + tot.map(function (v) { return '<td class="num"><span dir="ltr" class="e15-ltr">' + v.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + '</span></td>'; }).join('')
+      + '</tr>';
+    var legend = d.series.map(function (s, i) {
+      return '<span class="e15-lg"><i style="background:' + LINE_C[i % 3] + '"></i>' + E.esc(s.name.length > 16 ? s.name.slice(0, 15) + '…' : s.name) + '</span>';
+    }).join('');
+    box.innerHTML = '<div class="e15-page e15-sa">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'sales\')">المبيعات</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">تحليل المبيعات</div>'
+      + '<div class="e15-head-actions"><button class="e15-ib">' + I.dots + '</button>'
+      + '<button class="e15-ib" onclick="ERP15.salesAnalytics()">' + I.refresh + '</button>'
+      + '<button class="e15-btn" onclick="ERP15.saMenu(event)">' + I.filter + 'الإجراءات ' + I.chevron + '</button></div></div>'
+      + '<div class="e15-sa-filters">'
+      + '<input class="e15-pill" id="saTo" value="' + (SA.to ? E.date(SA.to) : '31-12-2026') + '" onchange="ERP15.saSet(\'to\',this.value)">'
+      + '<input class="e15-pill" id="saFrom" value="' + (SA.from ? E.date(SA.from) : '01-01-2026') + '" onchange="ERP15.saSet(\'from\',this.value)">'
+      + '<span class="e15-sa-f"><label>العميل</label><select class="e15-pill" onchange="ERP15.saSet(\'customer\',this.value)">' + custOpts + '</select></span>'
+      + '<span class="e15-sa-f"><label>الفترة</label>' + sel(['شهريا', 'ربع سنوي', 'سنويا'], SA.period, "ERP15.saSet('period',this.value)") + '</span>'
+      + '<span class="e15-sa-f"><label>القيمة</label>' + sel(['فاتورة مبيعات', 'أمر بيع'], SA.value, "ERP15.saSet('value',this.value)") + '</span>'
+      + '<span class="e15-sa-f"><label>الكل</label>' + sel(['الكل', 'المحدد'], SA.mode, "ERP15.saSet('mode',this.value)") + '</span>'
+      + '<span class="e15-sa-f"><label>شهريا</label>' + sel(['شهريا', 'يوميا', 'أسبوعيا'], 'شهريا', "ERP15.saSet('period',this.value)") + '</span>'
+      + '<label class="e15-sa-chk"><input type="checkbox" class="e15-cb"> عرض القيمة الإجمالية من الشركات التابعة</label>'
+      + '</div>'
+      + '<div class="e15-card e15-sa-chart"><div id="saChart" class="e15-chartbox"></div><div class="e15-legend">' + legend + '</div></div>'
+      + '<div class="e15-sa-tblwrap"><table class="e15-tbl e15-sa-tbl"><thead>' + tblHead + '</thead><tbody>' + tblBody + '</tbody><tfoot>' + tblFoot + '</tfoot></table></div>'
+      + '<div class="e15-sa-foot"><span>المقارنة ، استخدم &gt; 10 ، 5 &lt; للنطاقات. استخدم 5:10 (القيم من 5 و 10)</span>'
+      + '<span>وقت التنفيذ: 0.039932 ثانية</span></div>'
+      + '</div>';
+    E.lines(document.getElementById('saChart'), d.series, labels);
+    return true;
+  };
+  E.saSet = function (k, v) {
+    if (k === 'from' || k === 'to') {
+      var m = String(v).match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+      if (!m) return;
+      v = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+    }
+    SA[k] = v;
+    E.salesAnalytics();
+  };
+  E.saMenu = function (ev) {
+    if (ev) ev.stopPropagation();
+    var old = document.querySelector('.e15-menu'); if (old) old.remove();
+    var b = (ev && ev.currentTarget) ? ev.currentTarget.getBoundingClientRect() : { left: 60, bottom: 90 };
+    var m = document.createElement('div');
+    m.className = 'e15-menu';
+    m.style.cssText = 'position:fixed;top:' + (b.bottom + 4) + 'px;left:' + Math.max(8, b.left) + 'px;z-index:300;';
+    m.innerHTML = '<div onclick="ERP15.saExport()">تصدير Excel</div><div onclick="window.print()">طباعة</div><div onclick="ERP15.salesAnalytics()">تحديث</div>';
+    document.body.appendChild(m);
+    setTimeout(function () { document.addEventListener('click', function h() { m.remove(); document.removeEventListener('click', h); }); }, 0);
+  };
+  E.saExport = function () {
+    var d = saData_();
+    var labels = EN_MONTHS.map(function (m) { return m + ' 2026'; });
+    return E.exportSheet('sales-analytics', 'تحليل المبيعات',
+      ['العميل'].concat(labels), [28].concat(labels.map(function () { return 14; })),
+      d.series.map(function (s) { return [s.name].concat(s.v.map(function (v) { return Math.round(v * 1000) / 1000; })); }));
   };
 
   /* ---------------- hooks ---------------- */
@@ -564,6 +701,23 @@
   if (typeof origSidebar === 'function') {
     window.renderSidebar = function () {
       var r = origSidebar.apply(this, arguments);
+      try { if (curWs) E.sidebar(curWs); } catch (e) {}
+      return r;
+    };
+  }
+
+  var origNavFn = window.navigate;
+  if (typeof origNavFn === 'function') {
+    window.navigate = function (key) {
+      try {
+        if (key === 'salesanalytics') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'salesanalytics'); }); } catch (e) {}
+          return E.salesAnalytics();
+        }
+      } catch (e) {}
+      var r = origNavFn.apply(this, arguments);
       try { if (curWs) E.sidebar(curWs); } catch (e) {}
       return r;
     };
