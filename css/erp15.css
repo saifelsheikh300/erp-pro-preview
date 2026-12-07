@@ -411,3 +411,11 @@
 .e15-rb-row .why{font-size:12px; color:#5c666f;}
 .e15-rb-row button{border:1px solid #dfe3e7; background:#fff; border-radius:6px; padding:5px 12px; font-family:inherit; font-size:11.8px; color:#28313a; cursor:pointer;}
 .e15-rb-row button:hover{background:#f4f6f8;}
+
+/* ---- kill legacy chrome: active nav item the ERPNext way ---- */
+#navList .nav-item.active, .e15-sidebar .nav-item.active, aside .nav-item.active{
+  background:#f4f5f6 !important; color:#1f272e !important; font-weight:600 !important;
+  border-left:0 !important; border-right:2px solid #1f272e !important; box-shadow:none !important;
+}
+#navList .nav-item.active .nav-icon, .e15-sidebar .nav-item.active .nav-icon{ color:#1f272e !important; }
+#navList .nav-item:hover{ background:#f7f8f9; }
