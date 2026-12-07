@@ -151,3 +151,7 @@
 .e15-secs{display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0 0 10px;}
 .e15-sec-link{font-size:12.5px; padding:4px 0; cursor:pointer;}
 .e15-sec-link:hover{text-decoration:underline;}
+
+.e15-tbl thead th, .e15-tbl tbody td{padding-left:6px; padding-right:6px;}
+.e15-tbl th.acts, .e15-tbl td.acts{width:66px; padding-left:10px;}
+.e15-tbl .rowico{margin-left:6px;}
