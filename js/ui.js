@@ -22,7 +22,7 @@
       warnBg: 'rgba(248,113,113,.14)', warnFg: '#f87171', warnBd: 'rgba(248,113,113,.3)',
       draftBg: 'rgba(148,163,184,.16)', draftFg: '#cbd5e1', draftBd: 'rgba(148,163,184,.3)',
       navLabel: 'rgba(255,255,255,.55)', tileBg: 'rgba(255,255,255,.03)', tileHover: 'rgba(255,255,255,.07)',
-      primary: '#e0636d', primaryHover: '#ef7580', primarySoft: 'rgba(221,91,100,.16)',
+      primary: '#4aa8f5', primaryHover: '#6fbcf7', primarySoft: 'rgba(36,144,239,.18)',
       infoBg: 'rgba(96,165,250,.14)', infoFg: '#93c5fd', infoBd: 'rgba(96,165,250,.35)',
       convBg: 'rgba(45,212,191,.14)', convFg: '#5eead4', convBd: 'rgba(45,212,191,.35)',
       mutedBg: 'rgba(148,163,184,.22)', mutedFg: '#94a3b8', mutedBd: 'rgba(148,163,184,.4)',
@@ -39,7 +39,7 @@
       warnBg: '#fef2f2', warnFg: '#b91c1c', warnBd: '#fecaca',
       draftBg: '#f3f4f6', draftFg: '#4b5563', draftBd: '#e5e7eb',
       navLabel: '#4b5563', tileBg: '#ffffff', tileHover: '#f7f9fc',
-      primary: '#dd5b64', primaryHover: '#c94a54', primarySoft: '#fdf3f4',
+      primary: '#2490ef', primaryHover: '#1a73d1', primarySoft: '#e8f3fe',
       infoBg: '#eff6ff', infoFg: '#1d4ed8', infoBd: '#bfdbfe',
       convBg: '#ecfdfa', convFg: '#0f766e', convBd: '#99f6e4',
       mutedBg: '#f3f4f6', mutedFg: '#4b5563', mutedBd: '#d1d5db',
@@ -139,6 +139,10 @@
     + '.ex-nav-body{padding-inline-start:4px;}'
     + '.nav-item{border-radius:8px;}'
     + '.nav-item.active{box-shadow:inset 3px 0 0 var(--accent,#4c8bf5);}'
+    + 'body.ex-noside #sidebar{display:none!important;}'
+    + '.ex-nav-mod{display:flex;align-items:center;gap:8px;padding:10px 14px 8px;font-size:14px;font-weight:800;color:var(--ex-strong);}'
+    + '.ex-nav-back{display:flex;align-items:center;gap:6px;margin:8px 10px 4px;padding:7px 10px;border:1px solid var(--ex-border);border-radius:8px;font-size:12px;color:var(--ex-muted);cursor:pointer;}'
+    + '.ex-nav-back:hover{background:var(--ex-btn-hover);color:var(--ex-strong);}'
     // ===== سطح المكتب =====
     + '.ex-desk{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;}'
     + '.ex-mod{background:var(--ex-tile-bg);border:1px solid var(--ex-border);border-radius:14px;padding:16px 14px;cursor:pointer;transition:transform .12s,background .12s,border-color .12s;text-align:center;}'
@@ -229,34 +233,34 @@
   var closedGroups = {};
   try { closedGroups = JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '{}') || {}; } catch (e) { closedGroups = {}; }
 
+  function currentModuleOf_(key) {
+    var g = groups_().filter(function (x) {
+      return (x.items || []).some(function (it) { return it.key === key; });
+    })[0];
+    return g ? g.id : null;
+  }
   function renderSidebarModules_() {
     var nav = document.getElementById('navList');
     if (!nav) return;
     var cur = '';
     try { cur = (typeof state !== 'undefined' && state.currentPage) || ''; } catch (e) { cur = ''; }
-    var html = '';
-    groups_().forEach(function (g) {
-      var items = g.items.filter(allowed_);
-      if (!items.length) return;
-      var isOpen = !closedGroups[g.id];
-      var hasActive = items.some(function (it) { return it.key === cur; });
-      if (hasActive) isOpen = true;
-      html += '<div class="ex-nav-group' + (isOpen ? '' : ' closed') + '" data-g="' + g.id + '">'
-        + '<div class="ex-nav-h" onclick="exNavToggle_(\'' + g.id + '\')">'
-        + '<span class="ex-chev">▾</span><span class="ex-gh-ico">' + g.icon + '</span>'
-        + '<span class="ex-gh-label">' + g.label + '</span></div>'
-        + '<div class="ex-nav-body">'
-        + items.map(function (it) {
+    if (!deskModule) { nav.innerHTML = ''; return; }
+    var g = groups_().filter(function (x) { return x.id === deskModule; })[0];
+    if (!g) { nav.innerHTML = ''; return; }
+    var items = g.items.filter(allowed_);
+    var html = '<div class="ex-nav-back" onclick="exBackDesk_()">‹ سطح المكتب</div>'
+      + '<div class="ex-nav-mod"><span class="ex-gh-ico">' + g.icon + '</span><span>' + g.label + '</span></div>'
+      + items.map(function (it) {
           return '<div class="nav-item' + (cur === it.key ? ' active' : '') + '" data-key="' + it.key + '" onclick="navigate(\'' + it.key + '\')">'
             + '<span class="nav-icon">' + it.icon + '</span><span>' + it.label + '</span></div>';
         }).join('')
-        + '</div></div>';
-    });
-    html += '<div class="ex-nav-group" data-g="account"><div class="ex-nav-body">'
+      + '<div class="ex-nav-group" data-g="account"><div class="ex-nav-body">'
       + '<div class="nav-item" onclick="handleLogout()"><span class="nav-icon">🚪</span><span>تسجيل الخروج</span></div>'
       + '</div></div>';
     nav.innerHTML = html;
   }
+  window.exBackDesk_ = function () { try { navigate('desktop'); } catch (e) {} };
+
   window.exNavToggle_ = function (id) {
     closedGroups[id] = !closedGroups[id];
     try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(closedGroups)); } catch (e) {}
@@ -313,7 +317,15 @@
     var c = document.getElementById('content');
     if (c) c.innerHTML = deskModule ? moduleHtml_(deskModule) : deskHtml_();
   }
-  window.exOpenModule_ = function (id) { deskModule = id || null; paintDesk_(); };
+  window.exOpenModule_ = function (id) {
+    deskModule = id || null;
+    document.body.classList.toggle('ex-noside', !deskModule);
+    renderSidebarModules_();
+    if (!deskModule) { paintDesk_(); return; }
+    var g = groups_().filter(function (x) { return x.id === deskModule; })[0];
+    var first = g ? g.items.filter(allowed_)[0] : null;
+    if (first) { navigate(first.key); } else { paintDesk_(); }
+  };
 
   window.renderDesktopPage = function () {
     var t = document.getElementById('pageTitle'); if (t) t.textContent = 'سطح المكتب';
@@ -388,6 +400,8 @@
     }
     if (key === 'desktop') {
       deskModule = null;
+      document.body.classList.add('ex-noside');
+      try { renderSidebarModules_(); } catch (e) {}
       try { state.currentPage = 'desktop'; } catch (e) {}
       try { sessionStorage.setItem('lastPage_', 'desktop'); } catch (e) {}
       var items = document.querySelectorAll('.nav-item');
@@ -397,7 +411,11 @@
       try { refreshHeaderMeta_(); } catch (e) {}
       return;
     }
+    var modId_ = null;
+    try { modId_ = currentModuleOf_(key); } catch (e) {}
+    if (modId_) { deskModule = modId_; document.body.classList.remove('ex-noside'); }
     var r = origNav.apply(this, arguments);
+    try { renderSidebarModules_(); } catch (e) {}
     try { setTimeout(decorateContent_, 350); } catch (e) {}
     return r;
   };
