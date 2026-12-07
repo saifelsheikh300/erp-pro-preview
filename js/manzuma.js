@@ -158,7 +158,9 @@
       + '<div class="company"><span>Elsharkawy</span><span class="av">E</span></div>'
       + '<div class="groups">' + groups + '</div>'
       + '<div class="foot"><div class="row" data-foot="settings">' + svg(IC.gear) + '<span>الإعدادات</span></div>'
-      + '<div class="row" data-foot="lang">' + svg(IC.globe) + '<span>English</span></div></div>';
+      + '<div class="row" data-foot="lang">' + svg(IC.globe) + '<span>English</span></div>'
+      + '<div class="row mz-collapse-row" data-foot="collapse" title="طي القائمة الجانبية">'
+      + svg('<path d="M15 6l-6 6 6 6"/><path d="M20 4v16"/>') + '<span>طي القائمة</span></div></div>';
     document.body.appendChild(side);
 
     side.querySelectorAll('.mz-grp').forEach(function (el) {
@@ -190,6 +192,10 @@
       el.addEventListener('click', function () {
         var f = el.getAttribute('data-foot');
         if (f === 'settings') go('#hubsettings', 'الإعدادات', 'الإعدادات');
+        else if (f === 'collapse') {
+          document.body.classList.toggle('side-collapsed');
+          LS.set('mz_collapsed', document.body.classList.contains('side-collapsed'));
+        }
         else toast('واجهة English هتتفعّل مع ملفات الترجمة');
       });
     });
@@ -300,7 +306,7 @@
     var bar = document.createElement('div');
     bar.id = 'mzTop';
     bar.className = 'mz-top';
-    bar.innerHTML = '<div class="right"><button class="mz-burger" id="mzBurger" title="إظهار/إخفاء القائمة">' + svg('<path d="M4 7h16M4 12h16M4 17h16"/>') + '</button>'
+    bar.innerHTML = '<div class="right">'
       + '<div class="mz-crumb" id="mzCrumb"><b>لوحة التحكم</b></div></div>'
       + '<div class="left"><div class="mz-search" id="mzSearchBox"><span>' + svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/>') + '</span>'
       + '<input id="mzSearch" placeholder="ابحث في الصفحات، الإجراءات، الإعدادات…" readonly><span class="kbd">⌘K</span></div>'
@@ -326,8 +332,7 @@
       }).join('') + '<button class="btn" onclick="ERP15.mzGo(\'#hubacc\',\'إعدادات المحاسبة\',\'الإعدادات\')">مراجعة</button>';
       if (banner.nextSibling !== bar) document.body.insertBefore(bar, banner.nextSibling);
     }
-    var burger = document.getElementById('mzBurger');
-    if (burger) burger.addEventListener('click', function () { document.body.classList.toggle('side-collapsed'); });
+
     var box = document.getElementById('mzSearchBox');
     if (box) box.addEventListener('click', openCmd);
     var ai = document.getElementById('mzAI');
@@ -463,6 +468,7 @@
   function boot() {
     document.body.classList.add('mz');
     if (LS.get('mz_dark', false)) document.body.classList.add('dark');
+    if (LS.get('mz_collapsed', false)) document.body.classList.add('side-collapsed');
     var a = app();
     if (a && !a.classList.contains('mz-main')) a.classList.add('mz-main');
     topbar();
