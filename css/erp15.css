@@ -117,3 +117,9 @@
 .e15-side-avatar{width:100%; height:130px; border:1px solid var(--e15-border); border-radius:8px; display:flex; align-items:center; justify-content:center; color:#bdbdbd; font-size:44px; background:#fafafa;}
 .e15-side-row{display:flex; align-items:center; justify-content:space-between; height:30px; font-size:12.5px; color:var(--e15-muted); border-bottom:1px solid #f4f4f4;}
 .e15-side-meta{margin-top:12px; font-size:11.5px; color:var(--e15-faint); line-height:1.8;}
+
+.e15-svgico{display:inline-flex; align-items:center; justify-content:center;}
+.e15-svgico svg{width:15px; height:15px; color:var(--e15-muted);}
+.nav-item .e15-svgico svg{width:16px; height:16px;}
+.ex-mod-ico.e15-svgico svg{width:22px; height:22px;}
+.e15-ltr bdi{direction:rtl; unicode-bidi:isolate;}
