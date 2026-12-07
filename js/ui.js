@@ -252,7 +252,7 @@
       '.ex-rail-i.on{background:oklch(0.964 0 0);color:oklch(0.205 0 0);}',
       '.ex-rail-i svg{width:16px;height:16px;}',
       'body{padding-right:48px !important;padding-left:0 !important;}',
-      '.header .ex-hide{display:none !important;}',
+      '.ex-hide{display:none !important;}',
       '.ex-help{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:oklch(0.586 0 0);cursor:pointer;border-radius:6px;}',
       '.ex-help:hover{background:oklch(0.964 0 0);}',
       '.ex-help svg{width:16px;height:16px;}',
