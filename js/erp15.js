@@ -570,7 +570,7 @@
   }
 
   E.listInvoices = function () {
-    var box = document.getElementById('content');
+    var box = document.getElementById('content') || document.getElementById('app');
     if (!box) return;
     box.innerHTML = '<div class="e15-page">'
       + head_({
