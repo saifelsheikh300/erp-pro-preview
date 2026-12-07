@@ -233,6 +233,7 @@
       '#pageTitle,.ex-ttl,h1{font-size:20px !important;font-weight:600 !important;letter-spacing:0 !important;}',
       '#pageSubtitle,.ex-sub{font-size:12px !important;color:var(--ex-muted) !important;}',
       '.doc-main{max-width:900px;}',
+      '.erp-grid{grid-template-columns:repeat(3,minmax(0,1fr)) !important;max-width:760px !important;}',
       '.erp-field input,.erp-field select{height:28px !important;font-size:13px !important;}',
       '.doc-wrap{grid-template-columns:minmax(0,900px) 250px !important;}'
     ].join('');
@@ -250,7 +251,11 @@
       '.ex-rail-i{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:oklch(0.586 0 0);cursor:pointer;}',
       '.ex-rail-i:hover{background:oklch(0.964 0 0);color:oklch(0.205 0 0);}',
       '.ex-rail-i.on{background:oklch(0.964 0 0);color:oklch(0.205 0 0);}',
-      '.ex-rail-i svg{width:16px;height:16px;}',
+      '.ex-rail-i svg{width:18px;height:18px;}',
+      '.ex-rail-i.on{border-inline-start:2px solid oklch(0.641 0.186 251.565);border-radius:0 6px 6px 0;}',
+      '.ex-rail-bottom{margin-top:auto;display:flex;flex-direction:column;gap:2px;padding-bottom:6px;}',
+      '.ex-avatar-only > *:not(.user-avatar):not(.ex-user-menu){display:none !important;}',
+      '.ex-avatar-only .user-avatar{width:28px !important;height:28px !important;font-size:12px !important;}',
       'body{padding-right:48px !important;padding-left:0 !important;}',
       '.ex-hide{display:none !important;}',
       '.ex-help{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:oklch(0.586 0 0);cursor:pointer;border-radius:6px;}',
@@ -280,9 +285,13 @@
       var r = document.createElement('div');
       r.className = 'ex-rail';
       var keys = ['home', 'search', 'list', 'chart', 'box', 'users', 'settings', 'help'];
-      r.innerHTML = keys.map(function (k, i) {
+      var top = keys.slice(0, 6), bottom = keys.slice(6);
+      r.innerHTML = top.map(function (k, i) {
         return '<div class="ex-rail-i' + (i === 0 ? ' on' : '') + '" data-k="' + k + '" title="' + k + '">' + svg_(k) + '</div>';
-      }).join('');
+      }).join('')
+        + '<div class="ex-rail-bottom">' + bottom.map(function (k) {
+            return '<div class="ex-rail-i" data-k="' + k + '" title="' + k + '">' + svg_(k) + '</div>';
+          }).join('') + '</div>';
       r.addEventListener('click', function (ev) {
         var it = ev.target.closest('.ex-rail-i'); if (!it) return;
         Array.prototype.forEach.call(r.children, function (c) { c.classList.remove('on'); });
@@ -304,6 +313,11 @@
     function tidy_() {
       rail_();
       var meta_ = document.querySelector('.header-meta'); if (meta_) meta_.classList.add('ex-hide');
+      var ph_ = document.querySelector('.page-head'); if (ph_) ph_.classList.add('ex-hide');
+      Array.prototype.forEach.call(document.querySelectorAll('.header button.icon-btn'), function (e) {
+        if (e.querySelector('svg')) e.classList.add('ex-hide');
+      });
+      var chip_ = document.querySelector('.ex-user-chip'); if (chip_) chip_.classList.add('ex-avatar-only');
       var hr_ = document.querySelector('.header-right');
       if (hr_) {
         Array.prototype.forEach.call(hr_.querySelectorAll('button.icon-btn'), function (e) {
