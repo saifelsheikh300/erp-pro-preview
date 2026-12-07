@@ -115,7 +115,7 @@
     data.forEach(function (d, i) {
       var bh = (h - padT - padB) * (d.v / nice), x = padL + step * i + (step - bw) / 2, y = h - padB - bh;
       out.push('<rect class="bar" style="fill:' + (d.c || '') + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, bh).toFixed(1) + '" rx="1.5"><title>' + E.esc(d.l) + ': ' + nf_(d.v) + '</title></rect>');
-      if (i % 2 === 0) out.push('<text class="axis" x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 6) + '" text-anchor="middle">' + E.esc(d.l) + '</text>');
+      if (data.length <= 6 || i % 2 === 0) out.push('<text class="axis" x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 6) + '" text-anchor="middle">' + E.esc(d.l) + '</text>');
     });
     out.push('</svg>');
     el.innerHTML = out.join('');
