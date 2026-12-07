@@ -140,6 +140,15 @@
     + '.nav-item{border-radius:8px;}'
     + '.nav-item.active{box-shadow:inset 3px 0 0 var(--accent,#4c8bf5);}'
     + 'body.ex-noside #sidebar{display:none!important;}'
+    + '.ex-ws{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;}'
+    + '@media (max-width:900px){.ex-ws{grid-template-columns:1fr;}}'
+    + '.ex-ws-card{border:1px solid var(--ex-border);border-radius:8px;background:var(--ex-panel-solid);overflow:hidden;}'
+    + '.ex-ws-h{padding:10px 14px;font-size:12.5px;font-weight:700;color:var(--ex-strong);border-bottom:1px solid var(--ex-border);background:var(--ex-th-bg);}'
+    + '.ex-ws-body{padding:6px 0;}'
+    + '.ex-ws-item{display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;font-size:13px;color:var(--ex-strong);}'
+    + '.ex-ws-item:hover{background:var(--ex-primary-soft);}'
+    + '.ex-ws-n{width:20px;height:20px;border-radius:5px;background:var(--ex-th-bg);color:var(--ex-muted);font-size:11px;display:flex;align-items:center;justify-content:center;flex:0 0 20px;}'
+    + '.ex-ws-ico{font-size:14px;}'
     + '#content{font-size:13px;}'
     + '#content .ex-tbl{border-collapse:collapse;width:100%;}'
     + '#content .ex-tbl thead th{font-weight:600;}'
@@ -324,10 +333,38 @@
     document.body.classList.toggle('ex-noside', !deskModule);
     renderSidebarModules_();
     if (!deskModule) { paintDesk_(); return; }
+    var c = document.getElementById('content');
     var g = groups_().filter(function (x) { return x.id === deskModule; })[0];
-    var first = g ? g.items.filter(allowed_)[0] : null;
-    if (first) { navigate(first.key); } else { paintDesk_(); }
+    if (g && c) {
+      c.innerHTML = workspaceHtml_(g);
+      try { var t = document.getElementById('pageTitle'); if (t) t.textContent = g.label; } catch (e) {}
+      try { var s = document.getElementById('pageSubtitle'); if (s) s.textContent = 'اختصارات ومستندات الموديول'; } catch (e) {}
+      return;
+    }
+    paintDesk_();
   };
+  function wsCard_(title, items, startNo) {
+    if (!items.length) return '';
+    return '<div class="ex-ws-card"><div class="ex-ws-h">' + title + '</div><div class="ex-ws-body">'
+      + items.map(function (it, i) {
+          return '<div class="ex-ws-item" onclick="navigate(\'' + it.key + '\')">'
+            + '<span class="ex-ws-n">' + (startNo + i) + '</span>'
+            + '<span class="ex-ws-ico">' + it.icon + '</span>'
+            + '<span class="ex-ws-lbl">' + it.label + '</span></div>';
+        }).join('') + '</div></div>';
+  }
+  function workspaceHtml_(g) {
+    var items = g.items.filter(allowed_);
+    var shortcuts = items.slice(0, 4);
+    var rest = items.slice(4);
+    return '<div class="ex-head"><div><div class="ex-ttl">' + g.icon + ' ' + g.label + '</div>'
+      + '<div class="ex-sub">' + items.length + ' شاشة · اختار من الاختصارات</div></div>'
+      + '<div class="ex-actions"><button class="ex-btn" onclick="navigate(\'desktop\')">‹ سطح المكتب</button></div></div>'
+      + '<div class="ex-ws">'
+      + wsCard_('اختصارات', shortcuts, 1)
+      + wsCard_(rest.length ? 'المستندات والتقارير' : '', rest, shortcuts.length + 1)
+      + '</div>';
+  }
 
   window.renderDesktopPage = function () {
     var t = document.getElementById('pageTitle'); if (t) t.textContent = 'سطح المكتب';
