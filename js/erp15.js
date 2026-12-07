@@ -474,12 +474,14 @@
 
   function mzChip_(st) {
     var s = String(st || '');
-    var cls = /(مسدد جزئ|جزئ)/.test(s) ? 'blue'
+    var cls = /غير مسدد/.test(s) ? 'blue'
+      : /(مسدد جزئ|جزئ)/.test(s) ? 'orange'
       : /(متأخر)/.test(s) ? 'red'
-      : /(مدفوع|مسدد)/.test(s) ? 'green'
+      : /(مدفوع|^مسدد)/.test(s) ? 'green'
       : /(ملغ|cancel)/i.test(s) ? 'gray'
       : /(مسود|draft)/i.test(s) ? 'gray'
-      : 'orange';
+      : /نقطة بيع/.test(s) ? 'purple'
+      : 'blue';
     return '<span class="e15-chip ' + cls + '"><i class="dot"></i>' + E.esc(s || 'غير مسدد') + '</span>';
   }
   function mzNum_(v) { return E.money(Number(v) || 0); }
@@ -591,9 +593,10 @@
     if (stats) {
       var sum = function (k) { return rows.reduce(function (a, r) { return a + r[k]; }, 0); };
       var byB = function (b) { return rows.filter(function (r) { return mzInvBucket_(r) === b; }).length; };
-      var latest = rows.length ? rows[0].no : '—';
+      var latestFull = rows.length ? String(rows[0].no || '') : '';
+      var latest = latestFull.replace(/-\d+$/, '') || '—';
       var cards = [
-        ['إجمالي الإيرادات', mzNum_(sum('total')), rows.length + ' فاتورة'],
+        ['إجمالي الإيرادات', mzNum_(sum('total')), rows.length === 1 ? 'فاتورة واحدة' : rows.length + ' فواتير'],
         ['مسودة', String(byB('draft')), 'لم تُرحّل'],
         ['متأخرة', String(byB('overdue')), 'تحتاج متابعة'],
         ['المحصل', mzNum_(sum('paid')), 'محصل'],
