@@ -484,8 +484,14 @@
   var origOpenModule = window.exOpenModule_;
   if (typeof origOpenModule === 'function') {
     window.exOpenModule_ = function (id) {
-      try { if (id && E.workspace(id)) return; } catch (e) {}
-      return origOpenModule.apply(this, arguments);
+      var r = origOpenModule.apply(this, arguments);
+      try {
+        if (id && WS[id]) {
+          document.body.classList.remove('ex-noside');
+          E.workspace(id);
+        }
+      } catch (e) {}
+      return r;
     };
   }
   hook('renderInvoicesPage', function () { E.listInvoices(); });
