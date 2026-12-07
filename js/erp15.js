@@ -1286,7 +1286,11 @@
   /* ---------------- company identity (from settings, never hardcoded) ---------------- */
   E.CO = { name: '', nameEn: '', address: '', phone: '', tax: '', cr: '', logo: '', brand: '', printSize: '', loaded: false };
 
-  E.companyName = function () { return E.CO.name || E.CO.brand || ''; };
+  E.companyName = function () {
+    var nm = String(E.CO.name || '').trim();
+    if (!nm || nm === 'الشركة') return E.CO.brand || '';
+    return nm;
+  };
 
   E.applyCompany = function () {
     var nm = E.companyName();
