@@ -23,7 +23,7 @@
     return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   function int_(n) { return (Number(n) || 0).toLocaleString('en-US'); }
-  E.money = function (n, cur) { return '<span class="e15-ltr">' + (cur || 'ج.م') + ' ' + nf_(n) + '</span>'; };
+  E.money = function (n, cur) { return '<span class="e15-ltr" dir="ltr"><bdi>' + (cur || 'ج.م') + '</bdi> ' + nf_(n) + '</span>'; };
   E.moneyPlain = function (n) { return nf_(n); };
   E.date = function (d) {
     if (!d) return '';
