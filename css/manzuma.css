@@ -575,3 +575,17 @@ body.mz-printpreview .mz-print__sheet{width:210mm; min-height:297mm; margin:0 au
 .mz-print__foot .meta{display:flex; flex-direction:column; gap:2px; text-align:left;}
 /* dashboard: cap chart card height */
 body.mz .mz-chartcard .mz-chart{max-height:none; overflow:visible;}
+
+/* print report landscape */
+.mz-print--land .mz-print__sheet{page:land;}
+@page land{size:A4 landscape; margin:8mm;}
+.mz-print__items--report{font-size:9.5px;}
+.mz-print__items--report th{background:#f7f8fa; border:1px solid #cbd5e1; padding:5px 6px; font-weight:600;}
+.mz-print__items--report td{border:1px solid #e4e7ec; padding:5px 6px;}
+/* chart legend below plot, grid lines a touch stronger */
+body.mz .mz-chartcard .mz-chart svg{width:100%; height:auto; display:block;}
+body.mz .mz-chartcard .legend{margin-top:10px; padding-top:8px; border-top:1px solid #f1f3f6; gap:16px;}
+body.mz .mz-line .grid{stroke:#eef1f5;}
+body.mz .mz-line .ax{fill:#98a2b3; font-size:10px;}
+.rowico--btn{background:transparent; border:0; padding:2px; cursor:pointer; color:#667085; display:inline-flex;}
+.rowico--btn:hover{color:#7c3aed;}
