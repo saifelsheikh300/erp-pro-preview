@@ -129,84 +129,150 @@
   var y = new Date().getFullYear();
   return MONTHS_AR.map(function (m, i) { return { l: m, v: by[y + '-' + i] || 0 }; });
  }
+ var DASH_TABS = [
+  ['overview', 'نظرة عامة'], ['sales', 'المبيعات'], ['purchases', 'المشتريات'], ['finance', 'المالية']
+ ];
+ var _dashTab = 'overview';
+ function kpiCard(ic, cls, label, val, note) {
+  return '<div class="mz-kpi"><div class="ic ' + cls + '">' + ic + '</div><div class="tx">'
+   + '<span class="lb">' + label + '</span><b>' + val + '</b><span class="nt">' + note + '</span></div></div>';
+ }
+ function monthSeries(rows) {
+  var now = new Date();
+  var dated = (rows || []).filter(function (r) { return r.date && !isNaN(new Date(r.date).getTime()); });
+  if (dated.length) {
+   var latest = dated.map(function (r) { var d = new Date(r.date); return new Date(d.getFullYear(), d.getMonth(), 1); })
+    .sort(function (a, b) { return b - a; })[0];
+   now = latest;
+  }
+  var out = [];
+  for (var i = 5; i >= 0; i--) {
+   var d0 = new Date(now.getFullYear(), now.getMonth() - i, 1);
+   var v = dated.filter(function (r) {
+    var d = new Date(r.date);
+    return d.getFullYear() === d0.getFullYear() && d.getMonth() === d0.getMonth();
+   }).reduce(function (s, r) { return s + E.total(r); }, 0);
+   out.push({ l: MONTHS_AR[d0.getMonth()], v: v });
+  }
+  return out;
+ }
+ function tbl(headers, rows, empty) {
+  var body = rows.length ? rows.join('') : '<tr><td colspan="' + headers.length + '" class="mz-empty-cell">' + empty + '</td></tr>';
+  return '<table class="e15-tbl"><thead><tr>' + headers.map(function (h) { return '<th>' + h + '</th>'; }).join('')
+   + '</tr></thead><tbody>' + body + '</tbody></table>';
+ }
+ function card(title, linkText, linkKey, inner, cls) {
+  return '<div class="mz-card ' + (cls || '') + '"><div class="hd"><b>' + title + '</b>'
+   + (linkText ? '<span class="lnk" onclick="navigate(\'' + linkKey + '\')">' + linkText + '</span>' : '')
+   + '</div>' + inner + '</div>';
+ }
+ E.dashTab = function (t) { _dashTab = t; E.dashboard(); };
  E.dashboard = function () {
-  var S = E.store;
-  var inv = (S.invoices || []);
-  var paid = inv.filter(function (r) { return r.status === 'paid'; });
-  var due = inv.filter(function (r) { return r.status !== 'paid' && r.status !== 'draft'; });
-  var sales = inv.filter(function (r) { return r.status !== 'draft'; }).reduce(function (s, r) { return s + E.total(r); }, 0);
+  var S = E.store, tab = _dashTab;
+  var inv = (S.invoices || []).filter(function (r) { return r.status !== 'draft'; });
+  var orders = S.orders || [], quotes = S.quotes || [], pos = S.purchaseOrders || [], preq = S.purchaseRequests || [];
+  var custs = S.customers || [], treas = S.treasury || [], jv = S.journalEntries || [];
+  var sales = inv.reduce(function (s, r) { return s + E.total(r); }, 0);
+  var due = inv.filter(function (r) { return r.status !== 'paid'; });
   var recv = due.reduce(function (s, r) { return s + E.total(r); }, 0);
-  var openOrders = (S.orders || []).filter(function (o) { return !/مسلم|مكتمل|delivered/i.test(String(o.status || '')); }).length;
-  var lowStock = (S.stockBalance || []).filter(function (r) { return Number(r.qty || r.q || 0) <= Number(r.min || r.reorder || 0) && Number(r.min || r.reorder || 0) > 0; }).length;
-  var cash = (S.treasury || []).reduce(function (s, t) { return s + Number(t.balance || t.bal || 0); }, 0);
+  var cash = treas.reduce(function (s, t) { return s + Number(t.balance || t.bal || 0); }, 0);
+  var openOrders = orders.filter(function (o) { return !/مسلم|مكتمل|delivered/i.test(String(o.status || '')); });
+  var openPo = pos.filter(function (o) { return !/مستلم|مكتمل|received/i.test(String(o.status || '')); });
+  var purchases = pos.reduce(function (s, r) { return s + E.total(r); }, 0);
   var h = new Date().getHours();
-  var greet = h < 12 ? 'صباح الخير' : h < 17 ? 'مساء الخير' : 'مساء الخير';
-  function kpi(ic, cls, label, val, note) {
-   return '<div class="mz-kpi"><div class="ic ' + cls + '">' + ic + '</div><div class="tx">'
-    + '<span class="lb">' + label + '</span><b>' + val + '</b><span class="nt">' + note + '</span></div></div>';
+  var greet = h < 12 ? 'صباح الخير' : 'مساء الخير';
+  var head = '<div class="mz-dash-head"><div><h1>' + greet + '، سيف</h1>'
+   + '<p>ده ملخص شغل النهاردة — ' + E.fmtDate(new Date()) + '</p></div>' + DEMO_TAG + '</div>';
+  var tabs = '<div class="mz-tabs">' + DASH_TABS.map(function (t) {
+   return '<button class="mz-tab' + (tab === t[0] ? ' on' : '') + '" onclick="ERP15.dashTab(\'' + t[0] + '\')">' + t[1] + '</button>';
+  }).join('') + '</div>';
+  var body = '';
+  if (tab === 'overview') {
+   body = '<div class="mz-kpis">'
+    + kpiCard(I.doc, 'v', 'إجمالي المبيعات', E.money(sales), inv.length + ' فاتورة')
+    + kpiCard(I.heart, 'g', 'المبالغ المستحقة', E.money(recv), due.length + ' فاتورة غير مسددة')
+    + kpiCard(I.comment, 'a', 'أوامر بيع مفتوحة', String(openOrders.length), 'بانتظار التسليم')
+    + kpiCard(I.download, 'b', 'النقدية', E.money(cash), treas.length + ' خزينة وحساب بنكي')
+    + '</div>'
+    + '<div class="mz-quick">'
+    + '<button class="mz-qbtn" onclick="ERP15.newInvoice()">' + I.plus + 'فاتورة مبيعات</button>'
+    + '<button class="mz-qbtn" onclick="navigate(\'quotations\')">' + I.doc + 'عرض سعر</button>'
+    + '<button class="mz-qbtn" onclick="navigate(\'journal\')">' + I.doc + 'قيد يومي</button>'
+    + '<button class="mz-qbtn" onclick="navigate(\'pos\')">' + I.doc + 'شاشة البيع</button>'
+    + '</div>'
+    + '<div class="mz-dash-grid">'
+    + card('المبيعات الشهرية', 'التحليل الكامل', 'salesanalytics', '<div id="mzBars" class="mz-bars"></div>', 'mz-dash-chart')
+    + card('السيولة', 'الخزائن', 'treasury',
+     '<div class="big">' + E.money(cash) + '</div><div class="sub">إجمالي أرصدة الخزائن والبنوك</div>'
+     + '<div class="row"><span>فواتير مسددة</span><b>' + (inv.length - due.length) + '</b></div>'
+     + '<div class="row"><span>فواتير مستحقة</span><b>' + due.length + '</b></div>', 'mz-dash-cash')
+    + '</div>'
+    + card('أحدث الفواتير', 'عرض الكل', 'invoices', tbl(['رقم الفاتورة', 'العميل', 'التاريخ', 'الإجمالي', 'الحالة'],
+     inv.slice(0, 6).map(function (r) {
+      return '<tr class="e15-row" onclick="ERP15.openInvoice(\'' + r.id + '\')"><td>' + E.esc(r.no) + '</td><td>'
+       + E.esc(r.customer) + '</td><td>' + E.fmtDate(r.date) + '</td><td class="num">' + E.money(E.total(r))
+       + '</td><td>' + E.chip(r.status) + '</td></tr>';
+     }), 'لا توجد فواتير بعد'), 'mz-dash-table');
   }
-  var kpis = '<div class="mz-kpis">'
-   + kpi(I.doc, 'v', 'إجمالي المبيعات', E.money(sales), inv.length + ' فاتورة')
-   + kpi(I.heart, 'g', 'المبالغ المستحقة', E.money(recv), due.length + ' فاتورة غير مسددة')
-   + kpi(I.comment, 'a', 'أوامر بيع مفتوحة', String(openOrders), 'بانتظار التسليم')
-   + kpi(I.download, 'b', 'أصناف تحت حد الطلب', String(lowStock), 'محتاجة إعادة طلب')
-   + '</div>';
-  var quick = '<div class="mz-quick">'
-   + '<button class="mz-qbtn" onclick="ERP15.newInvoice()">' + I.plus + 'فاتورة مبيعات</button>'
-   + '<button class="mz-qbtn" onclick="navigate(\'quotations\')">' + I.doc + 'عرض سعر</button>'
-   + '<button class="mz-qbtn" onclick="navigate(\'journal\')">' + I.doc + 'قيد يومي</button>'
-   + '<button class="mz-qbtn" onclick="navigate(\'pos\')">' + I.doc + 'شاشة البيع</button>'
-   + '</div>';
-  var recent = inv.slice(0, 6).map(function (r) {
-   return '<tr class="e15-row" onclick="ERP15.openInvoice(\'' + r.id + '\')">'
-    + '<td>' + E.esc(r.no) + '</td><td>' + E.esc(r.customer) + '</td>'
-    + '<td>' + E.fmtDate(r.date) + '</td><td class="num">' + E.money(E.total(r)) + '</td>'
-    + '<td>' + E.chip(r.status) + '</td></tr>';
-  }).join('');
-  var list = '<div class="mz-card mz-dash-table"><div class="hd"><b>أحدث الفواتير</b>'
-   + '<span class="lnk" onclick="navigate(\'invoices\')">عرض الكل</span></div>'
-   + '<table class="e15-tbl"><thead><tr><th>رقم الفاتورة</th><th>العميل</th><th>التاريخ</th><th>الإجمالي</th><th>الحالة</th></tr></thead>'
-   + '<tbody>' + (recent || '<tr><td colspan="5" class="mz-empty-cell">لا توجد فواتير بعد</td></tr>') + '</tbody></table></div>';
-  var chart = '<div class="mz-card mz-dash-chart"><div class="hd"><b>المبيعات الشهرية</b>'
-   + '<span class="lnk" onclick="navigate(\'salesanalytics\')">التحليل الكامل</span></div>'
-   + '<div id="mzBars" class="mz-bars"></div></div>';
-  var cashCard = '<div class="mz-card mz-dash-cash"><div class="hd"><b>السيولة</b>'
-   + '<span class="lnk" onclick="navigate(\'treasury\')">الخزائن</span></div>'
-   + '<div class="big">' + E.money(cash) + '</div><div class="sub">إجمالي أرصدة الخزائن والبنوك</div>'
-   + '<div class="row"><span>فواتير مسددة</span><b>' + paid.length + '</b></div>'
-   + '<div class="row"><span>فواتير مستحقة</span><b>' + due.length + '</b></div></div>';
-  document.getElementById('app').innerHTML = '<div class="e15-page mz-dash">'
-   + '<div class="mz-dash-head"><div><h1>' + greet + '، سيف</h1>'
-   + '<p>ده ملخص شغل النهاردة — ' + E.fmtDate(new Date()) + '</p></div>' + DEMO_TAG + '</div>'
-   + kpis + quick
-   + '<div class="mz-dash-grid">' + chart + cashCard + '</div>'
-   + list + '</div>';
+  if (tab === 'sales') {
+   var avg = inv.length ? sales / inv.length : 0;
+   body = '<div class="mz-kpis">'
+    + kpiCard(I.doc, 'v', 'مبيعات الفترة', E.money(sales), inv.length + ' فاتورة')
+    + kpiCard(I.comment, 'a', 'أوامر بيع مفتوحة', String(openOrders.length), 'بانتظار التسليم')
+    + kpiCard(I.heart, 'g', 'عروض أسعار', String(quotes.length), 'عروض مسجلة')
+    + kpiCard(I.download, 'b', 'متوسط الفاتورة', E.money(avg), 'لكل فاتورة')
+    + '</div>'
+    + '<div class="mz-dash-grid">'
+    + card('اتجاه المبيعات', 'التحليل الكامل', 'salesanalytics', '<div id="mzBars" class="mz-bars"></div>', 'mz-dash-chart')
+    + card('أفضل العملاء', 'كل العملاء', 'customers',
+     (custs.slice(0, 5).map(function (c) {
+      return '<div class="row"><span>' + E.esc(c.name) + '</span><b>' + E.money(Number(c.total || c.balance || 0)) + '</b></div>';
+     }).join('') || '<div class="mz-empty-cell">لا يوجد عملاء</div>'), 'mz-dash-cash')
+    + '</div>'
+    + card('أحدث أوامر البيع', 'كل الأوامر', 'orders', tbl(['رقم الأمر', 'العميل', 'التاريخ', 'الإجمالي', 'الحالة'],
+     orders.slice(0, 6).map(function (r) {
+      return '<tr class="e15-row" onclick="navigate(\'orders\')"><td>' + E.esc(r.no || r.id) + '</td><td>'
+       + E.esc(r.customer || '—') + '</td><td>' + E.fmtDate(r.date) + '</td><td class="num">' + E.money(E.total(r))
+       + '</td><td>' + E.chip(r.status) + '</td></tr>';
+     }), 'لا توجد أوامر بيع'), 'mz-dash-table');
+  }
+  if (tab === 'purchases') {
+   body = '<div class="mz-kpis">'
+    + kpiCard(I.cart, 'v', 'إجمالي المشتريات', E.money(purchases), pos.length + ' أمر شراء')
+    + kpiCard(I.comment, 'a', 'أوامر شراء مفتوحة', String(openPo.length), 'بانتظار الاستلام')
+    + kpiCard(I.doc, 'g', 'طلبات شراء', String(preq.length), 'طلبات مسجلة')
+    + kpiCard(I.heart, 'b', 'الموردون', String((S.suppliers || custs).length), 'مورد مسجل')
+    + '</div>'
+    + card('أحدث أوامر الشراء', 'كل الأوامر', 'purchaseorders', tbl(['رقم الأمر', 'المورد', 'التاريخ', 'الإجمالي', 'الحالة'],
+     pos.slice(0, 8).map(function (r) {
+      return '<tr class="e15-row" onclick="navigate(\'purchaseorders\')"><td>' + E.esc(r.no || r.id) + '</td><td>'
+       + E.esc(r.supplier || r.vendor || '—') + '</td><td>' + E.fmtDate(r.date) + '</td><td class="num">'
+       + E.money(E.total(r)) + '</td><td>' + E.chip(r.status) + '</td></tr>';
+     }), 'لا توجد أوامر شراء'), 'mz-dash-table');
+  }
+  if (tab === 'finance') {
+   body = '<div class="mz-kpis">'
+    + kpiCard(I.doc, 'v', 'النقدية والخزائن', E.money(cash), treas.length + ' حساب')
+    + kpiCard(I.heart, 'g', 'ذمم مدينة', E.money(recv), due.length + ' فاتورة')
+    + kpiCard(I.comment, 'a', 'قيود اليومية', String(jv.length), 'قيد مسجل')
+    + kpiCard(I.download, 'b', 'مصروفات', String((S.expenses || []).length), 'مستند مصروف')
+    + '</div>'
+    + '<div class="mz-dash-grid">'
+    + card('أرصدة الخزائن والبنوك', 'الخزائن', 'treasury',
+     (treas.slice(0, 6).map(function (t) {
+      return '<div class="row"><span>' + E.esc(t.name || t.title || '—') + '</span><b>' + E.money(Number(t.balance || t.bal || 0)) + '</b></div>';
+     }).join('') || '<div class="mz-empty-cell">لا توجد حسابات</div>'), 'mz-dash-cash')
+    + card('آخر القيود', 'قيود اليومية', 'journal', tbl(['رقم القيد', 'التاريخ', 'البيان', 'المبلغ'],
+     jv.slice(0, 6).map(function (r) {
+      return '<tr class="e15-row" onclick="navigate(\'journal\')"><td>' + E.esc(r.no || r.id) + '</td><td>'
+       + E.fmtDate(r.date) + '</td><td>' + E.esc(r.memo || r.desc || '—') + '</td><td class="num">'
+       + E.money(E.total(r)) + '</td></tr>';
+     }), 'لا توجد قيود'), 'mz-dash-table')
+    + '</div>';
+  }
+  document.getElementById('app').innerHTML = '<div class="e15-page mz-dash">' + head + tabs + body + '</div>';
   var el = document.getElementById('mzBars');
-  if (el) {
-   try {
-    var now = new Date();
-    var dated = inv.filter(function (r) { return r.status !== 'draft' && r.date && !isNaN(new Date(r.date).getTime()); });
-    if (dated.length) {
-     var latest = dated.map(function (r) { var d = new Date(r.date); return new Date(d.getFullYear(), d.getMonth(), 1); })
-      .sort(function (a, b) { return b - a; })[0];
-     if (latest > now) now = latest;
-     else if (latest.getFullYear() !== now.getFullYear() || latest.getMonth() !== now.getMonth()) {
-      now = (new Date(now.getFullYear(), now.getMonth(), 1) - latest < 0) ? latest : latest;
-     }
-    }
-    var series = [];
-    for (var i = 5; i >= 0; i--) {
-     var d0 = new Date(now.getFullYear(), now.getMonth() - i, 1);
-     var v = inv.filter(function (r) {
-      if (r.status === 'draft') return false;
-      var d = r.date ? new Date(r.date) : null;
-      return d && !isNaN(d.getTime()) && d.getFullYear() === d0.getFullYear() && d.getMonth() === d0.getMonth();
-     }).reduce(function (s, r) { return s + E.total(r); }, 0);
-     series.push({ l: MONTHS_AR[d0.getMonth()], v: v });
-    }
-    E.bars(el, series, { height: 200 });
-   } catch (e) {}
-  }
+  if (el) { try { E.bars(el, monthSeries(tab === 'purchases' ? pos : inv), { height: 200 }); } catch (e) {} }
  };
  var DEMO_TAG = '<span class="e15-demo-tag">بيانات محلية</span>';
  function ic_(n) { return I[n] || ''; }
