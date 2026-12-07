@@ -538,7 +538,7 @@
   };
 
   /* ---------------- Sales Analytics (ERPNext: المبيعات › تحليل المبيعات) ---------------- */
-  var SA = { from: '', to: '', customer: '', period: 'شهريا', value: 'فاتورة مبيعات', mode: 'الكل' };
+  var SA = { from: '', to: '', customer: '', period: 'شهريا', month: 'كل الشهور', value: 'فاتورة مبيعات', mode: 'الكل' };
   var EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var LINE_C = ['#e879a6', '#4c8bf5', '#7f9f3f'];
   E.lines = function (el, series, labels) {
@@ -629,10 +629,10 @@
       + '<input class="e15-pill" id="saFrom" value="' + (SA.from ? E.date(SA.from) : '01-01-2026') + '" onchange="ERP15.saSet(\'from\',this.value)">'
       + '<input class="e15-pill" id="saTo" value="' + (SA.to ? E.date(SA.to) : '31-12-2026') + '" onchange="ERP15.saSet(\'to\',this.value)">'
       + '<span class="e15-sa-f"><label>العميل</label><select class="e15-pill" onchange="ERP15.saSet(\'customer\',this.value)">' + custOpts + '</select></span>'
-      + '<span class="e15-sa-f"><label>الفترة</label>' + sel(['شهريا', 'ربع سنوي', 'سنويا'], SA.period, "ERP15.saSet('period',this.value)") + '</span>'
+      + '<span class="e15-sa-f"><label>الفترة</label>' + sel(['كل الشهور'].concat(MONTHS_AR), SA.month, "ERP15.saSet('month',this.value)") + '</span>'
       + '<span class="e15-sa-f"><label>القيمة</label>' + sel(['فاتورة مبيعات', 'أمر بيع'], SA.value, "ERP15.saSet('value',this.value)") + '</span>'
       + '<span class="e15-sa-f"><label>الكل</label>' + sel(['الكل', 'المحدد'], SA.mode, "ERP15.saSet('mode',this.value)") + '</span>'
-      + '<span class="e15-sa-f"><label>شهريا</label>' + sel(['شهريا', 'يوميا', 'أسبوعيا'], 'شهريا', "ERP15.saSet('period',this.value)") + '</span>'
+      + '<span class="e15-sa-f"><label>شهريا</label>' + sel(['شهريا', 'يوميا', 'أسبوعيا'], SA.period, "ERP15.saSet('period',this.value)") + '</span>'
       + '<label class="e15-sa-chk"><input type="checkbox" class="e15-cb"> عرض القيمة الإجمالية من الشركات التابعة</label>'
       + '</div>'
       + '<div class="e15-card e15-sa-chart"><div id="saChart" class="e15-chartbox"></div><div class="e15-legend">' + legend + '</div></div>'
