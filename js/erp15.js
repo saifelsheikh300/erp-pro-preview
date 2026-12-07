@@ -232,7 +232,7 @@
     box.innerHTML = '<div class="e15-page">'
       + head_({
         title: 'فاتورة مبيعات', badge: DEMO_TAG,
-        actions: '<button class="e15-btn" onclick="ERP15.exportCsv()">' + I.download + 'تصدير</button>'
+        actions: '<button class="e15-btn" onclick="ERP15.exportXlsx()">' + I.download + 'تصدير Excel</button>'
           + '<button class="e15-btn">عرض منسدل ' + I.chevron + '</button>'
           + '<button class="e15-ib" onclick="ERP15.listInvoices()" title="تحديث">' + I.refresh + '</button>'
           + '<button class="e15-btn primary" onclick="ERP15.newInvoice()">' + I.plus + 'إضافة فاتورة مبيعات</button>'
@@ -261,15 +261,31 @@
     S.invoices = S.invoices.filter(function (r) { return !L.sel[r.id]; });
     saveS_(S); L.sel = {}; paint_();
   };
-  E.exportCsv = function () {
+  /* Excel export: real .xlsx, Arabic headers, real numbers, sane column widths */
+  E.exportSheet = function (file, sheetName, headers, widths, rows) {
+    if (!window.E15XLSX) { alert('محرّك Excel مش محمّل'); return 0; }
+    return window.E15XLSX.download(file, [{ name: sheetName, cols: widths, rows: [headers].concat(rows) }]);
+  };
+  E.exportXlsx = function () {
     var rows = rows_();
-    var csv = '\ufeffرقم الفاتورة,العميل,التاريخ,الحالة,الإجمالي\n' + rows.map(function (r) {
-      return [r.no, r.customer, E.date(r.date), (CHIP[r.status] || [r.status])[0], E.moneyPlain(E.total(r))].join(',');
-    }).join('\n');
-    var a = document.createElement('a');
-    a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
-    a.download = 'sales-invoices.csv';
-    document.body.appendChild(a); a.click(); a.remove();
+    return E.exportSheet('sales-invoices', 'فواتير المبيعات',
+      ['رقم الفاتورة', 'العميل', 'التاريخ', 'الحالة', 'الإجمالي', 'المدفوع', 'المتبقي'],
+      [20, 30, 14, 14, 16, 16, 16],
+      rows.map(function (r) {
+        return [r.no, r.customer, E.date(r.date), (CHIP[r.status] || [r.status])[0],
+                Math.round(E.total(r) * 100) / 100, Math.round((r.paid || 0) * 100) / 100,
+                Math.round((E.total(r) - (r.paid || 0)) * 100) / 100];
+      }));
+  };
+  E.exportCsv = function () { return E.exportXlsx(); };
+  E.exportCustomers = function () {
+    return E.exportSheet('customers', 'العملاء',
+      ['العميل', 'رقم التليفون', 'الحالة', 'الرصيد', 'إجمالي المشتريات'],
+      [30, 18, 14, 16, 18],
+      S.customers.map(function (c) {
+        return [c.name, c.phone, c.status === 'active' ? 'نشط' : (c.status === 'inactive' ? 'غير نشط' : c.status),
+                Math.round(c.balance * 100) / 100, Math.round(c.total * 100) / 100];
+      }));
   };
   E.saveFilter = function () { try { localStorage.setItem('erp15_filter_v1', JSON.stringify({ q: L.q })); } catch (e) {} };
   E.savedFilter = function () { try { var f = JSON.parse(localStorage.getItem('erp15_filter_v1') || '{}'); L.q = f.q || ''; E.listInvoices(); } catch (e) {} };
@@ -408,7 +424,8 @@
         }).join('') + '</tbody></table>';
     box.innerHTML = '<div class="e15-page">'
       + head_({ title: 'العميل', badge: DEMO_TAG,
-        actions: '<button class="e15-btn">عرض منسدل ' + I.chevron + '</button>'
+        actions: '<button class="e15-btn" onclick="ERP15.exportCustomers()">' + I.download + 'تصدير Excel</button>'
+          + '<button class="e15-btn">عرض منسدل ' + I.chevron + '</button>'
           + '<button class="e15-ib" onclick="ERP15.listCustomers()">' + I.refresh + '</button>'
           + '<button class="e15-btn primary">' + I.plus + 'إضافة عميل</button>' })
       + dash_({ label: 'إجمالي أرصدة العملاء', value: E.money(rows.reduce(function (s, c) { return s + c.balance; }, 0)), chartTitle: 'أرصدة العملاء — آخر ١٢ شهر' })
