@@ -12,38 +12,38 @@
   // ---------- ١) لوحة الألوان: مكان واحد لكل ألوان الواجهة ----------
   var PAL = {
     dark: {
-      panel: 'rgba(255,255,255,.02)', panelSolid: '#151b23',
-      border: 'rgba(255,255,255,.08)', borderStrong: 'rgba(255,255,255,.14)',
-      btnBg: 'rgba(255,255,255,.04)', btnHover: 'rgba(255,255,255,.09)',
-      inputBg: 'rgba(0,0,0,.25)', thBg: 'rgba(255,255,255,.06)',
-      rowAlt: 'rgba(255,255,255,.015)', rowHover: 'rgba(255,255,255,.04)',
-      muted: 'rgba(255,255,255,.6)', strong: '#eef1f5',
-      okBg: 'rgba(34,197,94,.14)', okFg: '#4ade80', okBd: 'rgba(34,197,94,.3)',
-      warnBg: 'rgba(248,113,113,.14)', warnFg: '#f87171', warnBd: 'rgba(248,113,113,.3)',
-      draftBg: 'rgba(148,163,184,.16)', draftFg: '#cbd5e1', draftBd: 'rgba(148,163,184,.3)',
-      navLabel: 'rgba(255,255,255,.55)', tileBg: 'rgba(255,255,255,.03)', tileHover: 'rgba(255,255,255,.07)',
-      primary: '#4aa8f5', primaryHover: '#6fbcf7', primarySoft: 'rgba(36,144,239,.18)',
-      infoBg: 'rgba(96,165,250,.14)', infoFg: '#93c5fd', infoBd: 'rgba(96,165,250,.35)',
-      convBg: 'rgba(45,212,191,.14)', convFg: '#5eead4', convBd: 'rgba(45,212,191,.35)',
-      mutedBg: 'rgba(148,163,184,.22)', mutedFg: '#94a3b8', mutedBd: 'rgba(148,163,184,.4)',
-      faintBg: 'rgba(248,113,113,.1)', faintFg: '#fca5a5', faintBd: 'rgba(248,113,113,.25)'
+      panel: 'oklch(0.205 0 0)', panelSolid: 'oklch(0.205 0 0)',
+      border: 'oklch(0.341 0 0)', borderStrong: 'oklch(0.439 0 0)',
+      btnBg: 'oklch(0.205 0 0)', btnHover: 'oklch(0.275 0 0)',
+      inputBg: 'oklch(0.168 0 0)', thBg: 'oklch(0.245 0 0)',
+      rowAlt: 'oklch(0.215 0 0)', rowHover: 'oklch(0.255 0 0)',
+      muted: 'oklch(0.683 0 0)', strong: 'oklch(0.946 0 0)',
+      okBg: 'oklch(0.277 0.052 161.616)', okFg: 'oklch(0.816 0.12 155.416)', okBd: 'oklch(0.425 0.101 155.32)',
+      warnBg: 'oklch(0.276 0.093 25.823)', warnFg: 'oklch(0.772 0.118 19.495)', warnBd: 'oklch(0.438 0.153 26.273)',
+      draftBg: 'oklch(0.245 0 0)', draftFg: 'oklch(0.83 0 0)', draftBd: 'oklch(0.341 0 0)',
+      navLabel: 'oklch(0.683 0 0)', tileBg: 'oklch(0.205 0 0)', tileHover: 'oklch(0.255 0 0)',
+      primary: 'oklch(0.641 0.186 251.565)', primaryHover: 'oklch(0.587 0.174 252.167)', primarySoft: 'oklch(0.309 0.104 256.771)',
+      infoBg: 'oklch(0.309 0.104 256.771)', infoFg: 'oklch(0.88 0.061 242.553)', infoBd: 'oklch(0.477 0.149 253.403)',
+      convBg: 'oklch(0.277 0.052 161.616)', convFg: 'oklch(0.816 0.12 155.416)', convBd: 'oklch(0.425 0.101 155.32)',
+      mutedBg: 'oklch(0.245 0 0)', mutedFg: 'oklch(0.83 0 0)', mutedBd: 'oklch(0.341 0 0)',
+      faintBg: 'oklch(0.276 0.093 25.823)', faintFg: 'oklch(0.772 0.118 19.495)', faintBd: 'oklch(0.438 0.153 26.273)'
     },
     light: {
       panel: '#ffffff', panelSolid: '#ffffff',
-      border: '#e3e5ea', borderStrong: '#cfd3db',
-      btnBg: '#ffffff', btnHover: '#f3f4f6',
-      inputBg: '#ffffff', thBg: '#f3f4f6',
-      rowAlt: '#fcfcfd', rowHover: '#f7f9fc',
-      muted: '#6b7280', strong: '#1f2937',
-      okBg: '#ecfdf5', okFg: '#047857', okBd: '#a7f3d0',
-      warnBg: '#fef2f2', warnFg: '#b91c1c', warnBd: '#fecaca',
-      draftBg: '#f3f4f6', draftFg: '#4b5563', draftBd: '#e5e7eb',
-      navLabel: '#4b5563', tileBg: '#ffffff', tileHover: '#f7f9fc',
-      primary: '#2490ef', primaryHover: '#1a73d1', primarySoft: '#e8f3fe',
-      infoBg: '#eff6ff', infoFg: '#1d4ed8', infoBd: '#bfdbfe',
-      convBg: '#ecfdfa', convFg: '#0f766e', convBd: '#99f6e4',
-      mutedBg: '#f3f4f6', mutedFg: '#4b5563', mutedBd: '#d1d5db',
-      faintBg: '#fff1f2', faintFg: '#9f1239', faintBd: '#fecdd3'
+      border: 'oklch(0.946 0 0)', borderStrong: 'oklch(0.913 0 0)',
+      btnBg: '#ffffff', btnHover: 'oklch(0.979 0 0)',
+      inputBg: '#ffffff', thBg: 'oklch(0.979 0 0)',
+      rowAlt: '#ffffff', rowHover: 'oklch(0.979 0 0)',
+      muted: 'oklch(0.586 0 0)', strong: 'oklch(0.205 0 0)',
+      okBg: 'oklch(0.976 0.014 155.594)', okFg: 'oklch(0.57 0.119 158.092)', okBd: 'oklch(0.908 0.07 154.3)',
+      warnBg: 'oklch(0.978 0.011 17.34)', warnFg: 'oklch(0.556 0.198 26.552)', warnBd: 'oklch(0.915 0.044 17.978)',
+      draftBg: 'oklch(0.964 0 0)', draftFg: 'oklch(0.439 0 0)', draftBd: 'oklch(0.946 0 0)',
+      navLabel: 'oklch(0.439 0 0)', tileBg: '#ffffff', tileHover: 'oklch(0.979 0 0)',
+      primary: 'oklch(0.641 0.186 251.565)', primaryHover: 'oklch(0.587 0.174 252.167)', primarySoft: 'oklch(0.976 0.011 243.65)',
+      infoBg: 'oklch(0.976 0.011 243.65)', infoFg: 'oklch(0.561 0.168 252.355)', infoBd: 'oklch(0.925 0.039 243.489)',
+      convBg: 'oklch(0.976 0.014 155.594)', convFg: 'oklch(0.57 0.119 158.092)', convBd: 'oklch(0.908 0.07 154.3)',
+      mutedBg: 'oklch(0.964 0 0)', mutedFg: 'oklch(0.439 0 0)', mutedBd: 'oklch(0.913 0 0)',
+      faintBg: 'oklch(0.978 0.011 17.34)', faintFg: 'oklch(0.556 0.198 26.552)', faintBd: 'oklch(0.915 0.044 17.978)'
     }
   };
   function vars_(p) {
@@ -185,6 +185,20 @@
   var st = document.createElement('style');
   st.id = 'erpUiStyles';
   st.textContent = css;
+
+    // ===== Frappe / ERPNext exact shape tokens =====
+    + 'html,body{font-family:"Inter","Inter Variable",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;'
+    + 'font-size:13px;line-height:1.35;letter-spacing:.02em;color:var(--ex-strong);background:oklch(0.979 0 0);}'
+    + '.ex-btn{height:28px;padding:0 10px;border-radius:6px;font-size:12px;font-weight:500;box-shadow:none;}'
+    + '.ex-btn.primary{background:var(--ex-primary);border-color:var(--ex-primary);color:#fff;font-weight:500;}'
+    + '.ex-btn.primary:hover{background:var(--ex-primary-hover);filter:none;}'
+    + '.ex-bar,.doc-panel,.erp-section,.doc-side{border-radius:8px;}'
+    + '.ex-tbl thead th{height:30px;font-size:11px;font-weight:600;letter-spacing:0;padding:0 10px;}'
+    + '.ex-tbl td{height:30px;font-size:13px;padding:0 10px;}'
+    + '.ex-tbl td.num,.ex-tbl th.num{font-weight:500;}'
+    + '.ex-tile{border-radius:8px;padding:12px;}'
+    + '.ex-ico,.ex-tile-ico,.ex-nav-ico,.ex-ttl-ico{filter:grayscale(1);opacity:.72;}'
+    + '.erp-field input,.erp-field select{border-radius:6px;border:1px solid var(--ex-border);}'
   document.head.appendChild(st);
 
   // ---------- ٢) الموديولات: مصدر واحد لسطح المكتب والسايدبار ----------
