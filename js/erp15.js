@@ -1221,6 +1221,30 @@
           try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'pos'); }); } catch (e) {}
           return E.pos();
         }
+        if (key === 'checks') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'checks'); }); } catch (e) {}
+          return E.checks();
+        }
+        if (key === 'currencies') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'currencies'); }); } catch (e) {}
+          return E.currencies();
+        }
+        if (key === 'costcenters') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'costcenters'); }); } catch (e) {}
+          return E.costcenters();
+        }
+        if (key === 'pettycash') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'pettycash'); }); } catch (e) {}
+          return E.pettyCash();
+        }
         if (key === 'openingbalances') {
           document.body.classList.remove('ex-noside');
           if (curWs) E.sidebar(curWs);
@@ -2549,6 +2573,259 @@
     var t = document.createElement('div');
     t.className = 'e15-toast';
     t.textContent = 'إضافة حساب خزنة أو بنك متاحة في النسخة الحقيقية — المعاينة على وضع تجريبي.';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
+  };
+
+  /* ---------------- Checks (ERPNext v15: الشيكات) ---------------- */
+  var CHK = { tab: 'in' };
+  function chkSeed_() {
+    if (S.checks && S.checks.length) return S.checks;
+    S.checks = [
+      { id: 'c1', no: '102345', party: 'شركة النيل للتجارة', dir: 'in', due: '2026-03-15', amt: 45000, st: 'collect', bank: 'البنك الأهلي' },
+      { id: 'c2', no: '778812', party: 'مؤسسة الرياض للتوريدات', dir: 'in', due: '2026-03-22', amt: 12800, st: 'collect', bank: 'بنك مصر' },
+      { id: 'c3', no: '556431', party: 'Grant Plastics Ltd', dir: 'in', due: '2026-03-05', amt: 67000, st: 'done', bank: 'بنك القاهرة' },
+      { id: 'c4', no: '990021', party: 'شركة الدلتا للإلكترونيات', dir: 'out', due: '2026-03-18', amt: 213800, st: 'pending', bank: 'البنك الأهلي' },
+      { id: 'c5', no: '990022', party: 'الشرق للأثاث المكتبي', dir: 'out', due: '2026-03-28', amt: 45200, st: 'pending', bank: 'البنك الأهلي' },
+      { id: 'c6', no: '440118', party: 'عميل نقدي', dir: 'in', due: '2026-02-20', amt: 9200, st: 'returned', bank: 'بنك مصر' }
+    ];
+    saveS_(S);
+    return S.checks;
+  }
+  var CHK_ST = { collect: 'تحت التحصيل', done: 'تم التحصيل', pending: 'معلّق', returned: 'مرتجع' };
+  E.chkSet = function (t) { CHK.tab = t; E.checks(); };
+  E.chkAct = function (id, act) {
+    var r = chkSeed_().filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    r.st = act === 'ok' ? 'done' : 'returned';
+    saveS_(S);
+    E.checks();
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = (act === 'ok' ? 'تم تحصيل الشيك ' : 'تم تسجيل ارتجاع الشيك ') + r.no + ' (وضع تجريبي).';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
+  };
+  E.checks = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var all = chkSeed_();
+    var rows = all.filter(function (r) { return r.dir === CHK.tab; });
+    var inSum = all.filter(function (r) { return r.dir === 'in' && r.st !== 'returned'; }).reduce(function (s, r) { return s + r.amt; }, 0);
+    var outSum = all.filter(function (r) { return r.dir === 'out' && r.st !== 'returned'; }).reduce(function (s, r) { return s + r.amt; }, 0);
+    box.innerHTML = '<div class="e15-page e15-chk">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'accounting\')">المحاسبة</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">الشيكات ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.chkExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-ib" onclick="ERP15.checks()">' + I.refresh + '</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.chkToast()">' + I.plus + 'شيك جديد</button>'
+      + '</div></div>'
+      + '<div class="e15-chk-top">'
+      + '<div class="c in"><span>شيكات واردة</span><b>' + E.money(inSum) + '</b></div>'
+      + '<div class="c out"><span>شيكات صادرة</span><b>' + E.money(outSum) + '</b></div>'
+      + '<div class="c"><span>تحت التحصيل</span><b>' + all.filter(function (r) { return r.st === 'collect'; }).length + '</b></div>'
+      + '<div class="c"><span>مرتجعة</span><b>' + all.filter(function (r) { return r.st === 'returned'; }).length + '</b></div>'
+      + '</div>'
+      + '<div class="e15-chk-tabs">'
+      + '<button class="' + (CHK.tab === 'in' ? 'on' : '') + '" onclick="ERP15.chkSet(\'in\')">شيكات واردة</button>'
+      + '<button class="' + (CHK.tab === 'out' ? 'on' : '') + '" onclick="ERP15.chkSet(\'out\')">شيكات صادرة</button>'
+      + '</div>'
+      + '<div class="e15-so-tblwrap"><table class="e15-tbl e15-chk-tbl"><thead><tr>'
+      + '<th>رقم الشيك</th><th>الجهة</th><th>البنك</th><th>الاستحقاق</th><th class="num">المبلغ</th><th>الحالة</th><th></th></tr></thead><tbody>'
+      + (rows.length ? rows.map(function (r) {
+          var late = r.due < '2026-03-20' && r.st !== 'done';
+          return '<tr><td class="e15-chk-no">' + E.esc(r.no) + '</td><td>' + E.esc(r.party) + '</td>'
+            + '<td>' + E.esc(r.bank) + '</td>'
+            + '<td' + (late ? ' class="e15-chk-late"' : '') + '>' + E.date(r.due) + '</td>'
+            + '<td class="num">' + E.money(r.amt) + '</td>'
+            + '<td><span class="e15-chk-st ' + r.st + '">' + CHK_ST[r.st] + '</span></td>'
+            + '<td class="e15-chk-act">' + (r.st === 'collect' || r.st === 'pending'
+                ? '<button onclick="ERP15.chkAct(\'' + r.id + '\',\'ok\')">تحصيل</button>'
+                  + '<button class="no" onclick="ERP15.chkAct(\'' + r.id + '\',\'no\')">ارتجاع</button>' : '') + '</td></tr>';
+        }).join('') : '<tr><td colspan="7" class="e15-cs-empty">لا توجد شيكات في هذا التبويب</td></tr>')
+      + '</tbody></table></div></div>';
+    return true;
+  };
+  E.chkExport = function () {
+    return E.exportSheet('checks', 'الشيكات', ['رقم الشيك', 'الجهة', 'البنك', 'النوع', 'الاستحقاق', 'المبلغ', 'الحالة'],
+      [16, 26, 18, 10, 14, 16, 14],
+      chkSeed_().map(function (r) {
+        return [r.no, r.party, r.bank, r.dir === 'in' ? 'وارد' : 'صادر', E.date(r.due), Math.round(r.amt * 100) / 100, CHK_ST[r.st]];
+      }));
+  };
+  E.chkToast = function () {
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'تسجيل شيك متاح في النسخة الحقيقية — المعاينة على وضع تجريبي.';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
+  };
+
+  /* ---------------- Currencies (ERPNext v15: العملات وأسعار الصرف) ---------------- */
+  function curSeed_() {
+    if (S.currencies && S.currencies.length) return S.currencies;
+    S.currencies = [
+      { code: 'EGP', n: 'جنيه مصري', rate: 1, base: true },
+      { code: 'USD', n: 'دولار أمريكي', rate: 48.35, base: false },
+      { code: 'EUR', n: 'يورو', rate: 52.1, base: false },
+      { code: 'SAR', n: 'ريال سعودي', rate: 12.9, base: false },
+      { code: 'AED', n: 'درهم إماراتي', rate: 13.16, base: false }
+    ];
+    saveS_(S);
+    return S.currencies;
+  }
+  E.curSetRate = function (i, v) {
+    var list = curSeed_();
+    if (list[i].base) return;
+    var n = Number(String(v).replace(/[^\d.]/g, ''));
+    list[i].rate = isFinite(n) ? n : list[i].rate;
+    saveS_(S);
+    E.currencies();
+  };
+  E.currencies = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var list = curSeed_();
+    box.innerHTML = '<div class="e15-page e15-cur">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'accounting\')">المحاسبة</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">العملات وأسعار الصرف ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.curExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-ib" onclick="ERP15.currencies()">' + I.refresh + '</button>'
+      + '</div></div>'
+      + '<div class="e15-cur-base">العملة الأساسية للشركة: <b>جنيه مصري (ج.م)</b> · كل الأسعار بتتحول عليها</div>'
+      + '<div class="e15-so-tblwrap"><table class="e15-tbl e15-cur-tbl"><thead><tr>'
+      + '<th>الرمز</th><th>العملة</th><th class="num">سعر الصرف مقابل ج.م</th><th class="num">١٠٠ وحدة تساوي</th><th></th></tr></thead><tbody>'
+      + list.map(function (c, i) {
+          return '<tr' + (c.base ? ' class="base"' : '') + '><td class="e15-cur-code">' + E.esc(c.code) + '</td>'
+            + '<td>' + E.esc(c.n) + (c.base ? '<span class="e15-cur-tag">أساسية</span>' : '') + '</td>'
+            + '<td class="num">' + (c.base ? '1.00' : '<input class="e15-cur-in" dir="ltr" value="' + c.rate + '" onchange="ERP15.curSetRate(' + i + ',this.value)">') + '</td>'
+            + '<td class="num">' + E.money((c.base ? 1 : c.rate) * 100) + '</td>'
+            + '<td class="e15-cur-act">' + (c.base ? '' : '<button onclick="ERP15.curToast()">تحديث السعر</button>') + '</td></tr>';
+        }).join('')
+      + '</tbody></table></div></div>';
+    return true;
+  };
+  E.curExport = function () {
+    return E.exportSheet('currencies', 'العملات', ['الرمز', 'العملة', 'سعر الصرف'], [12, 26, 16],
+      curSeed_().map(function (c) { return [c.code, c.n, Math.round(c.rate * 100) / 100]; }));
+  };
+  E.curToast = function () {
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'تحديث سعر الصرف من مصدر خارجي متاح في النسخة الحقيقية.';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
+  };
+
+  /* ---------------- Cost centers (ERPNext v15: مراكز التكلفة) ---------------- */
+  function ccSeed_() {
+    if (S.costCenters && S.costCenters.length) return S.costCenters;
+    S.costCenters = [
+      { n: 'الإدارة العامة', budget: 420000, spent: 318400 },
+      { n: 'المبيعات', budget: 260000, spent: 184300 },
+      { n: 'المخازن', budget: 180000, spent: 96200 },
+      { n: 'الصيانة', budget: 120000, spent: 104800 },
+      { n: 'الفرع الثاني', budget: 300000, spent: 121500 }
+    ];
+    saveS_(S);
+    return S.costCenters;
+  }
+  E.costcenters = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var list = ccSeed_();
+    var tb = list.reduce(function (s, c) { return s + c.budget; }, 0);
+    var ts = list.reduce(function (s, c) { return s + c.spent; }, 0);
+    box.innerHTML = '<div class="e15-page e15-cc">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'accounting\')">المحاسبة</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">مراكز التكلفة ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.ccExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-ib" onclick="ERP15.costcenters()">' + I.refresh + '</button>'
+      + '</div></div>'
+      + '<div class="e15-cc-tot"><div class="c"><span>إجمالي الموازنات</span><b>' + E.money(tb) + '</b></div>'
+      + '<div class="c"><span>المصروف</span><b>' + E.money(ts) + '</b></div>'
+      + '<div class="c"><span>المتبقي</span><b>' + E.money(tb - ts) + '</b></div>'
+      + '<div class="c"><span>نسبة الاستهلاك</span><b>' + Math.round(ts / tb * 100) + '%</b></div></div>'
+      + '<div class="e15-cc-list">'
+      + list.map(function (c) {
+          var pct = Math.round(c.spent / c.budget * 100);
+          return '<div class="e15-cc-row"><div class="l"><div class="n">' + E.esc(c.n) + '</div>'
+            + '<div class="b"><i class="' + (pct > 85 ? 'hi' : '') + '" style="width:' + Math.min(100, pct) + '%"></i></div></div>'
+            + '<div class="m">' + E.money(c.spent) + ' <span>من ' + E.money(c.budget) + '</span></div>'
+            + '<div class="p' + (pct > 85 ? ' hi' : '') + '">' + pct + '%</div></div>';
+        }).join('')
+      + '</div></div>';
+    return true;
+  };
+  E.ccExport = function () {
+    return E.exportSheet('cost-centers', 'مراكز التكلفة', ['مركز التكلفة', 'الموازنة', 'المصروف', 'المتبقي'],
+      [26, 16, 16, 16],
+      ccSeed_().map(function (c) { return [c.n, c.budget, c.spent, c.budget - c.spent]; }));
+  };
+
+  /* ---------------- Petty cash (ERPNext v15: العهدة) ---------------- */
+  function pcSeed_() {
+    if (S.pettyCash && S.pettyCash.length) return S.pettyCash;
+    S.pettyCash = [
+      { n: 'عهدة المعرض', who: 'أحمد سامي', amt: 15000, used: 6400 },
+      { n: 'عهدة المشتريات', who: 'منى عبد الرحمن', amt: 25000, used: 21800 },
+      { n: 'عهدة الصيانة', who: 'خالد فؤاد', amt: 8000, used: 3100 }
+    ];
+    saveS_(S);
+    return S.pettyCash;
+  }
+  E.pcSettle = function (i) {
+    var list = pcSeed_();
+    var r = list[i];
+    if (!r) return;
+    r.used = r.amt;
+    saveS_(S);
+    E.pettyCash();
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'تمت تسوية ' + r.n + ' (وضع تجريبي).';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
+  };
+  E.pettyCash = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var list = pcSeed_();
+    var open = list.reduce(function (s, r) { return s + (r.amt - r.used); }, 0);
+    box.innerHTML = '<div class="e15-page e15-pc">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'accounting\')">المحاسبة</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">العهدة ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.pcExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-ib" onclick="ERP15.pettyCash()">' + I.refresh + '</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.pcToast()">' + I.plus + 'عهدة جديدة</button>'
+      + '</div></div>'
+      + '<div class="e15-pc-note">إجمالي العهد المفتوحة: <b>' + E.money(open) + '</b> · ' + list.length + ' عهدة</div>'
+      + '<div class="e15-pc-grid">'
+      + list.map(function (r, i) {
+          var left = r.amt - r.used, pct = Math.round(r.used / r.amt * 100);
+          return '<div class="e15-pc-card"><div class="n">' + E.esc(r.n) + '</div>'
+            + '<div class="who">' + E.esc(r.who) + '</div>'
+            + '<div class="amt"><span>المتبقي</span><b>' + E.money(left) + '</b></div>'
+            + '<div class="bar"><i style="width:' + pct + '%"></i></div>'
+            + '<div class="sub">استُخدم ' + E.money(r.used) + ' من ' + E.money(r.amt) + '</div>'
+            + '<button onclick="ERP15.pcSettle(' + i + ')">تسوية العهدة</button></div>';
+        }).join('')
+      + '</div></div>';
+    return true;
+  };
+  E.pcExport = function () {
+    return E.exportSheet('petty-cash', 'العهدة', ['العهدة', 'المسؤول', 'المبلغ', 'المستخدم', 'المتبقي'],
+      [24, 22, 16, 16, 16],
+      pcSeed_().map(function (r) { return [r.n, r.who, r.amt, r.used, r.amt - r.used]; }));
+  };
+  E.pcToast = function () {
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'إنشاء عهدة متاح في النسخة الحقيقية — المعاينة على وضع تجريبي.';
     document.body.appendChild(t);
     setTimeout(function () { t.remove(); }, 3400);
   };
