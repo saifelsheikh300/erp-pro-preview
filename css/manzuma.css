@@ -540,10 +540,16 @@ body.mz-printpreview .mz-print__sheet{width:210mm; min-height:297mm; margin:0 au
 .mz-print__head .doc h1{font-size:15px; font-weight:700; margin:0 0 6px;}
 .mz-print__head .doc__row{display:flex; justify-content:space-between; gap:12px; font-size:10.5px; color:#475467;}
 .mz-print__head .doc__row b{color:#172033; font-weight:600;}
-.mz-print__party{border:1px solid #e4e7ec; border-radius:8px; padding:8px 10px; margin-bottom:12px;}
-.mz-print__party h2{font-size:10.5px; font-weight:600; color:#475467; margin:0 0 4px;}
-.mz-print__party div{display:flex; flex-direction:column; gap:1px; font-size:10.5px; color:#475467;}
-.mz-print__party div b{font-size:12px; color:#172033;}
+.mz-print__party{margin-bottom:12px;}
+.mz-print__party h2{font-size:10px; font-weight:600; color:#667085; margin:0 0 3px;}
+.mz-print__party .party__box{display:inline-block; width:auto; max-width:78%; border:1px solid #e4e7ec;
+  border-radius:8px; padding:7px 12px; background:#fbfbfc;}
+.mz-print__party .party__box b{display:block; font-size:13px; font-weight:700; color:#172033; margin-bottom:2px;}
+.mz-print__party .party__box span{display:block; font-size:10.5px; color:#475467;}
+.mz-print__party .party__box .party__tax{font-weight:600; color:#172033;}
+
+
+
 .mz-print__items{width:100%; border-collapse:collapse; font-size:10.5px;}
 .mz-print__items th{background:#f7f8fa; border:1px solid #d8dde5; padding:6px 7px; font-weight:600; text-align:right;}
 .mz-print__items td{border:1px solid #e4e7ec; padding:6px 7px; text-align:right;}
@@ -568,4 +574,4 @@ body.mz-printpreview .mz-print__sheet{width:210mm; min-height:297mm; margin:0 au
 .mz-print__foot .notes{display:flex; flex-direction:column; gap:2px; max-width:70%;}
 .mz-print__foot .meta{display:flex; flex-direction:column; gap:2px; text-align:left;}
 /* dashboard: cap chart card height */
-body.mz .mz-chartcard .mz-chart{max-height:240px; overflow:hidden;}
+body.mz .mz-chartcard .mz-chart{max-height:none; overflow:visible;}
