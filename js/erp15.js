@@ -489,6 +489,10 @@
     ['draft', 'مسودة'], ['unpaid', 'غير مسدد'], ['overdue', 'متأخر السداد'],
     ['partial', 'مسدد جزئيًا'], ['paid', 'مدفوعة'], ['canceled', 'ملغي'], ['pos', 'نقطة بيع']
   ];
+  function mzBucketLabel_(r) {
+    var b = mzInvBucket_(r);
+    return { draft: 'مسودة', unpaid: 'غير مسدد', overdue: 'متأخر السداد', partial: 'مسدد جزئيًا', paid: 'مدفوعة', canceled: 'ملغي' }[b] || (r.status || 'غير مسدد');
+  }
   function mzInvBucket_(r) {
     var st = String(r.status || '');
     if (/ملغ|cancel/i.test(st)) return 'canceled';
@@ -560,7 +564,7 @@
         if (res.error) { MZ_INV.loading = false; MZ_INV.err = res.error.message || 'تعذّر تحميل الفواتير'; E.mzInvPaint(); return; }
         MZ_INV.rows = (res.data || []).map(function (r) {
           return { id: r.id, no: r.invoice_number || '', customer: r.customer_name || '—',
-            date: r.invoice_date || '', due: r.due_date || '', channel: /pos/i.test(String(r.doc_status || '')) ? 'pos' : 'manual',
+            date: r.invoice_date || '', due: r.due_date || '', channel: (String(r.doc_status || '') === 'pos' || String(r.status || '') === 'نقطة بيع') ? 'pos' : 'manual',
             total: Number(r.total) || 0, paid: Number(r.paid) || 0, remain: Number(r.remaining) || 0,
             status: r.status || '', docStatus: r.doc_status || '' };
         });
@@ -620,7 +624,7 @@
         + '<td class="ck"><input type="checkbox" class="e15-cb" ' + (sel ? 'checked' : '') + ' onclick="event.stopPropagation();ERP15.mzInvSel(\'' + r.id + '\',this.checked)"></td>'
         + '<td class="cell-link">' + E.esc(r.no) + '</td>'
         + '<td>' + E.esc(r.customer) + '</td>'
-        + '<td>' + mzChip_(r.status) + '</td>'
+        + '<td>' + mzChip_(mzBucketLabel_(r)) + '</td>'
         + '<td>' + (r.channel === 'pos' ? 'نقطة بيع' : 'يدوي') + '</td>'
         + '<td class="num"><span dir="ltr">' + mzDay_(r.date) + '</span></td>'
         + '<td class="num"><span dir="ltr">' + mzDay_(r.due) + '</span></td>'
