@@ -18,6 +18,21 @@
   function errToast_(e) { if (typeof showErrorToast_ === 'function') showErrorToast_(e); else toast_(String((e && e.message) || e), 'error'); }
   function rpc_(n, p) { return supabaseClient.rpc(n, p); }
   function today_() { return new Date().toISOString().slice(0, 10); }
+  // التاريخ بيتعرض يوم/شهر/سنة (صيغة مصر) وبيتخزن ISO (سنة-شهر-يوم)
+  function isoToDmy_(iso) {
+    var p = String(iso || '').slice(0, 10).split('-');
+    return (p.length === 3 && p[0]) ? (p[2] + '/' + p[1] + '/' + p[0]) : '';
+  }
+  function dmyToIso_(txt) {
+    var s = String(txt || '').trim().replace(/[.\-\s]/g, '/');
+    var m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (!m) return '';
+    var d = +m[1], mo = +m[2], y = +m[3];
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+    var dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return '';
+    return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  }
   function low_(s) { return String(s == null ? '' : s).toLowerCase(); }
 
   var op = {
@@ -27,7 +42,7 @@
     amounts: {}, supAmounts: {}, treAmounts: {}, stock: {},
     equity: 0, equityAccount: '',
     q: { customers: '', suppliers: '', treasury: '', stock: '' },
-    savedReport: null, stockBusy: false
+    savedReport: null, stockBusy: false, dateInvalid: false, delLegacy: false
   };
 
   // ---------- تحميل ----------
@@ -280,6 +295,7 @@
         '<div><label style="font-size:12px;opacity:.7;">المبلغ</label>' +
           '<input type="number" step="any" min="0" id="opEqAmt" value="' + (op.equity || '') + '" oninput="opSetEquity_(this.value)" style="width:150px;padding:7px;margin-top:4px;display:block;" placeholder="0"' + (noEq ? ' disabled' : '') + '></div>' +
         '<button class="btn secondary" style="padding:8px 12px;" onclick="opFillDifference_()"' + (noEq ? ' disabled' : '') + '>حط الفرق في رأس المال</button>' +
+        (op.report && op.report.hasOpening && op.canEdit ? '<button class="btn danger" style="padding:8px 12px;" onclick="opAskDelete_()">🗑️ حذف الأرصدة الافتتاحية</button>' : '') +
         '<button class="btn success" id="opSaveBtn" style="padding:8px 14px;margin-inline-start:auto;" onclick="opSave_()"' + disabled + '>💾 حفظ الأرصدة الافتتاحية</button>' +
       '</div>' +
       (noEq ? '<div class="hint" style="margin-top:8px;color:#f59e0b;">مفيش حساب حقوق ملكية في شجرة الحسابات — أضف حساب من شاشة شجرة الحسابات الأول (النوع: حقوق ملكية) عشان تقدر توازن الأرصدة.</div>' : '') +
@@ -319,7 +335,9 @@
         '<div class="card-desc">سجّل أرصدة بداية التشغيل مرة واحدة. الحفظ بيعمل قيد افتتاحي واحد متوازن، وأي حفظ جديد بيستبدل اللي قبله بالكامل.</div>' +
         '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:10px;">' +
           '<div><label style="font-size:12px;opacity:.7;">تاريخ الافتتاح</label>' +
-            '<input type="date" value="' + esc_(op.date) + '" onchange="opSetDate_(this.value)" style="padding:7px;margin-top:4px;display:block;"' + (op.canEdit ? '' : ' disabled') + '></div>' +
+            '<input type="text" id="opDateTxt" inputmode="numeric" placeholder="يوم/شهر/سنة" value="' + esc_(isoToDmy_(op.date)) + '" ' +
+            'oninput="opSetDateText_(this.value, this)" onblur="opDateBlur_(this)" style="padding:7px;margin-top:4px;display:block;width:150px;direction:ltr;text-align:center;"' + (op.canEdit ? '' : ' disabled') + '></div>' +
+          '<div style="font-size:12px;opacity:.65;padding-bottom:9px;">الصيغة: يوم/شهر/سنة</div>' +
           '<div style="font-size:13px;opacity:.8;">' +
             (op.report && op.report.hasOpening ? ('محفوظ حالياً: <b>' + esc_(op.report.openingDate || '') + '</b>') : 'لسه مفيش أرصدة محفوظة') +
           '</div>' +
@@ -362,7 +380,42 @@
       stockTimer = setTimeout(function () { searchCustomers_(op.q.customers); }, 450);
     }
   };
-  window.opSetDate_ = function (v) { op.date = v || ''; };
+  window.opSetDateText_ = function (v, el) {
+    var iso = dmyToIso_(v);
+    if (iso) { op.date = iso; op.dateInvalid = false; if (el) el.style.borderColor = ''; }
+    else { op.dateInvalid = true; if (el) el.style.borderColor = '#f87171'; }
+  };
+  window.opDateBlur_ = function (el) {
+    if (!el) return;
+    var iso = dmyToIso_(el.value);
+    if (iso) { op.date = iso; op.dateInvalid = false; el.style.borderColor = ''; el.value = isoToDmy_(iso); }
+    else { op.dateInvalid = true; el.style.borderColor = '#f87171'; }
+  };
+  // حذف الأرصدة الافتتاحية (بيحتاج صلاحية Settings/حذف)
+  window.opAskDelete_ = function () {
+    var legacy = (op.report && op.report.legacy) ? Object.keys(op.report.legacy).filter(function (k) { return op.report.legacy[k]; }) : [];
+    var body = '<div style="font-size:13px;line-height:1.9;">هيتشال القيد الافتتاحي وكل الأرصدة المسجلة بيه، والشاشة ترجع فاضية. مفيش رجوع بعد التأكيد.</div>';
+    if (legacy.length) {
+      body += '<label style="display:flex;gap:8px;align-items:center;margin-top:10px;cursor:pointer;">' +
+        '<input type="checkbox" style="width:auto;" onchange="opToggleDelLegacy_(this.checked)">' +
+        '<span style="font-size:13px;">امسح الأرصدة القديمة كمان (' + esc_(legacy.join(' · ')) + ')</span></label>';
+    }
+    if (typeof openModal === 'function') {
+      openModal('حذف الأرصدة الافتتاحية', 'تأكيد الحذف', body,
+        '<button class="btn secondary" onclick="closeModal()">إلغاء</button><button class="btn danger" onclick="opDoDelete_()">حذف</button>');
+    } else if (window.confirm('حذف الأرصدة الافتتاحية؟')) { window.opDoDelete_(); }
+  };
+  window.opToggleDelLegacy_ = function (on) { op.delLegacy = !!on; };
+  window.opDoDelete_ = async function () {
+    try {
+      var r = await rpc_('rpc_delete_opening_balances', { p_replace_legacy: !!op.delLegacy });
+      if (r.error) throw r.error;
+      if (typeof closeModal === 'function') closeModal();
+      toast_('اتشالت الأرصدة الافتتاحية');
+      op.savedReport = null; op.amounts = {}; op.supAmounts = {}; op.treAmounts = {}; op.stock = {}; op.equity = 0; op.delLegacy = false;
+      await loadAll_(); render_();
+    } catch (e) { errToast_(e); }
+  };
   window.opSet_ = function (bucket, inp) {
     var id = inp.getAttribute('data-op-cust') || inp.getAttribute('data-op-sup') || inp.getAttribute('data-op-tre');
     op[bucket][id] = inp.value;
@@ -424,7 +477,7 @@
   window.opSave_ = async function () {
     var t = totals_();
     if (Math.abs(t.difference) >= 0.01) { toast_('الأرصدة مش متوازنة — الفرق ' + money_(t.difference), 'error'); return; }
-    if (!op.date) { toast_('اختار تاريخ الافتتاح', 'error'); return; }
+    if (!op.date || op.dateInvalid) { toast_('تاريخ الافتتاح لازم يكون بصيغة يوم/شهر/سنة', 'error'); return; }
     var p = payload_();
     if (!p.customers.length && !p.suppliers.length && !p.treasury.length && !p.stock.length && !p.equity.length) {
       toast_('مفيش أي أرصدة مكتوبة', 'error'); return;
