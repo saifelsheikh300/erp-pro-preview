@@ -474,11 +474,31 @@
 
   function mzChip_(st) {
     var s = String(st || '');
-    var map = { 'مدفوعة': 'green', 'مسددة جزئياً': 'blue', 'مسددة جزئيا': 'blue', 'غير مسدد': 'orange', 'متأخرة': 'red', 'ملغي': 'gray', 'مرتجع': 'red' };
-    var cls = map[s] || (/(paid|مدفوع)/i.test(s) ? 'green' : /(partial|جزئ)/i.test(s) ? 'blue' : /(overdue|متأخر)/i.test(s) ? 'red' : 'orange');
+    var cls = /(مسدد جزئ|جزئ)/.test(s) ? 'blue'
+      : /(متأخر)/.test(s) ? 'red'
+      : /(مدفوع|مسدد)/.test(s) ? 'green'
+      : /(ملغ|cancel)/i.test(s) ? 'gray'
+      : /(مسود|draft)/i.test(s) ? 'gray'
+      : 'orange';
     return '<span class="e15-chip ' + cls + '"><i class="dot"></i>' + E.esc(s || 'غير مسدد') + '</span>';
   }
   function mzNum_(v) { return E.money(Number(v) || 0); }
+  function mzDay_(d) { return d ? E.date(String(d).slice(0, 10)) : '—'; }
+
+  var MZ_INV_FILTERS = [
+    ['draft', 'مسودة'], ['unpaid', 'غير مسدد'], ['overdue', 'متأخر السداد'],
+    ['partial', 'مسدد جزئيًا'], ['paid', 'مدفوعة'], ['canceled', 'ملغي'], ['pos', 'نقطة بيع']
+  ];
+  function mzInvBucket_(r) {
+    var st = String(r.status || '');
+    if (/ملغ|cancel/i.test(st)) return 'canceled';
+    if (r.channel === 'pos') return 'pos';
+    if (/مسود|draft/i.test(st) || r.docStatus === 'draft') return 'draft';
+    if (/متأخر|overdue/i.test(st)) return 'overdue';
+    if (r.paid > 0 && r.remain > 0) return 'partial';
+    if (r.remain <= 0 && r.total > 0) return 'paid';
+    return 'unpaid';
+  }
 
   E.mzInvoices = function () {
     var host = document.getElementById('app');
@@ -497,52 +517,63 @@
       + '<div class="mz-chips" id="mzInvChips"></div>'
       + '<div class="mz-filters__sp"></div><span class="mz-src" id="mzInvSrc">بيانات القاعدة — قراءة فقط</span></div>'
       + '<div class="mz-tablewrap"><table class="e15-tbl mz-table"><thead><tr>'
-      + '<th>رقم الفاتورة</th><th>العميل</th><th>التاريخ</th><th class="num">الإجمالي</th>'
-      + '<th class="num">المدفوع</th><th class="num">المتبقي</th><th>الحالة</th><th class="acts"></th>'
+      + '<th class="ck"><input type="checkbox" class="e15-cb" id="mzInvAll" onchange="ERP15.mzInvAll(this.checked)"></th>'
+      + '<th>رقم الفاتورة</th><th>العميل</th><th>الحالة</th><th>قناة البيع</th>'
+      + '<th class="num">التاريخ</th><th class="num">تاريخ الاستحقاق</th><th class="acts"></th>'
       + '</tr></thead><tbody id="mzInvBody"><tr><td colspan="8" class="mz-loading">بيتم تحميل الفواتير…</td></tr></tbody></table></div>'
       + '<div class="mz-pager" id="mzInvPager"></div>'
       + '</div>';
-    var chips = [['', 'الكل'], ['مدفوعة', 'مدفوعة'], ['مسددة جزئياً', 'مسددة جزئياً'], ['غير مسدد', 'غير مسدد'], ['متأخرة', 'متأخرة']];
     var c = document.getElementById('mzInvChips');
-    if (c) c.innerHTML = chips.map(function (p) {
+    if (c) c.innerHTML = MZ_INV_FILTERS.map(function (p) {
       return '<button class="mz-fchip' + (MZ_INV.status === p[0] ? ' on' : '') + '" onclick="ERP15.mzInvStatus(\'' + p[0] + '\')">' + p[1] + '</button>';
     }).join('');
     E.mzInvLoad();
   };
 
   E.mzInvSearch = function (v) { MZ_INV.q = v || ''; MZ_INV.page = 1; E.mzInvPaint(); };
-  E.mzInvStatus = function (s) { MZ_INV.status = s || ''; MZ_INV.page = 1; E.mzInvoices(); };
+  E.mzInvStatus = function (s) { MZ_INV.status = (MZ_INV.status === s ? '' : (s || '')); MZ_INV.page = 1; E.mzInvoices(); };
+  E.mzInvAll = function (on) { MZ_INV.selAll = !!on; E.mzInvPaint(); };
+  E.mzInvSel = function (id, on) { MZ_INV.sel = MZ_INV.sel || {}; MZ_INV.sel[id] = !!on; };
 
   E.mzInvLoad = function () {
     MZ_INV.loading = true; MZ_INV.err = '';
-    var A = (typeof api !== 'undefined' && api) ? api : window.api;
-    if (!A || !A.listInvoices) {
-      MZ_INV.loading = false; MZ_INV.err = 'طبقة البيانات مش محمّلة';
-      E.mzInvPaint(); return;
+    var db = (typeof supabaseClient !== 'undefined' && supabaseClient) ? supabaseClient : null;
+    if (!db) {
+      var A = (typeof api !== 'undefined' && api) ? api : window.api;
+      if (!A || !A.listInvoices) { MZ_INV.loading = false; MZ_INV.err = 'طبقة البيانات مش محمّلة'; E.mzInvPaint(); return; }
+      A.listInvoices({}).then(function (rows) {
+        MZ_INV.rows = (rows || []).map(function (r) {
+          return { id: r.invoiceId, no: r.invoiceNumber || '', customer: r.customerName || '—',
+            date: r.date || '', due: '', channel: 'manual', total: Number(r.total) || 0,
+            paid: Number(r.paid) || 0, remain: Number(r.remaining) || 0,
+            status: r.status || '', docStatus: r.docStatus || '' };
+        });
+        MZ_INV.loading = false; E.mzInvPaint();
+      }, function (e) { MZ_INV.loading = false; MZ_INV.err = (e && e.message) || 'تعذّر تحميل الفواتير'; E.mzInvPaint(); });
+      return;
     }
-    A.listInvoices({}).then(function (rows) {
-      MZ_INV.rows = (rows || []).map(function (r) {
-        return {
-          id: r.invoiceId, no: r.invoiceNumber || '', customer: r.customerName || '—',
-          date: r.date || r.invoiceDate || '', total: Number(r.total) || 0,
-          paid: Number(r.paid) || 0, remain: Number(r.remaining) || 0, status: r.status || r.docStatus || ''
-        };
-      });
-      MZ_INV.loading = false;
-      E.mzInvPaint();
-    }, function (e) {
-      MZ_INV.loading = false;
-      MZ_INV.err = (e && (e.message || e.error_description)) || 'تعذّر تحميل الفواتير';
-      E.mzInvPaint();
-    });
+    db.from('invoices')
+      .select('id,invoice_number,customer_name,status,doc_status,total,paid,remaining,invoice_date,due_date')
+      .is('deleted_at', null)
+      .order('invoice_date', { ascending: false })
+      .then(function (res) {
+        if (res.error) { MZ_INV.loading = false; MZ_INV.err = res.error.message || 'تعذّر تحميل الفواتير'; E.mzInvPaint(); return; }
+        MZ_INV.rows = (res.data || []).map(function (r) {
+          return { id: r.id, no: r.invoice_number || '', customer: r.customer_name || '—',
+            date: r.invoice_date || '', due: r.due_date || '', channel: /pos/i.test(String(r.doc_status || '')) ? 'pos' : 'manual',
+            total: Number(r.total) || 0, paid: Number(r.paid) || 0, remain: Number(r.remaining) || 0,
+            status: r.status || '', docStatus: r.doc_status || '' };
+        });
+        MZ_INV.loading = false; E.mzInvPaint();
+      }, function (e) { MZ_INV.loading = false; MZ_INV.err = (e && e.message) || 'تعذّر تحميل الفواتير'; E.mzInvPaint(); });
   };
 
   function mzInvFiltered_() {
-    var q = MZ_INV.q.trim();
+    var q = MZ_INV.q.trim().toLowerCase();
     return MZ_INV.rows.filter(function (r) {
-      if (MZ_INV.status && String(r.status).indexOf(MZ_INV.status) === -1) return false;
+      if (MZ_INV.status && mzInvBucket_(r) !== MZ_INV.status) return false;
       if (!q) return true;
-      return (String(r.no) + ' ' + String(r.customer)).toLowerCase().indexOf(q.toLowerCase()) !== -1;
+      return (String(r.no) + ' ' + String(r.customer)).toLowerCase().indexOf(q) !== -1;
     });
   }
 
@@ -555,11 +586,14 @@
     var stats = document.getElementById('mzInvStats');
     if (stats) {
       var sum = function (k) { return rows.reduce(function (a, r) { return a + r[k]; }, 0); };
+      var byB = function (b) { return rows.filter(function (r) { return mzInvBucket_(r) === b; }).length; };
+      var latest = rows.length ? rows[0].no : '—';
       var cards = [
-        ['إجمالي الفواتير', mzNum_(sum('total')), rows.length + ' فاتورة'],
-        ['المدفوع', mzNum_(sum('paid')), 'محصّل'],
-        ['المتبقي', mzNum_(sum('remain')), 'ذمم مدينة'],
-        ['متأخرة', String(rows.filter(function (r) { return /متأخر/.test(r.status); }).length), 'تحتاج متابعة']
+        ['إجمالي الإيرادات', mzNum_(sum('total')), rows.length + ' فاتورة'],
+        ['مسودة', String(byB('draft')), 'لم تُرحّل'],
+        ['متأخرة', String(byB('overdue')), 'تحتاج متابعة'],
+        ['المحصل', mzNum_(sum('paid')), 'محصل'],
+        ['المرجع', latest, 'آخر رقم']
       ];
       stats.innerHTML = cards.map(function (c) {
         return '<div class="mz-stat"><div class="mz-stat__label">' + c[0] + '</div>'
@@ -569,36 +603,39 @@
     }
     if (MZ_INV.err) {
       body.innerHTML = '<tr><td colspan="8" class="mz-loading mz-loading--err">' + E.esc(MZ_INV.err) + '</td></tr>';
-    } else if (!rows.length) {
+      return;
+    }
+    if (!rows.length) {
       body.innerHTML = '<tr><td colspan="8"><div class="mz-empty">'
         + '<div class="mz-empty__ic">' + I.doc + '</div>'
         + '<b>لا توجد فواتير مبيعات</b>'
         + '<span>لسه مفيش فواتير مسجّلة على القاعدة، أو مفيش نتائج مطابقة للفلتر.</span></div></td></tr>';
-    } else {
-      var start = (MZ_INV.page - 1) * MZ_INV.per;
-      var pageRows = rows.slice(start, start + MZ_INV.per);
-      body.innerHTML = pageRows.map(function (r) {
-        return '<tr onclick="ERP15.mzInvOpen(\'' + r.id + '\')">'
-          + '<td class="cell-link">' + E.esc(r.no) + '</td>'
-          + '<td>' + E.esc(r.customer) + '</td>'
-          + '<td class="num"><span dir="ltr">' + E.date(r.date) + '</span></td>'
-          + '<td class="num">' + mzNum_(r.total) + '</td>'
-          + '<td class="num">' + mzNum_(r.paid) + '</td>'
-          + '<td class="num' + (r.remain > 0 ? ' negative' : '') + '">' + mzNum_(r.remain) + '</td>'
-          + '<td>' + mzChip_(r.status) + '</td>'
-          + '<td class="acts"><button class="rowico rowico--btn" title="طباعة" onclick="event.stopPropagation();ERP15.mzInvPrint(\'' + r.id + '\')">' + I.print + '</button></td>'
-          + '</tr>';
-      }).join('');
-      var pager = document.getElementById('mzInvPager');
-      if (pager) {
-        var pages = Math.max(1, Math.ceil(rows.length / MZ_INV.per));
-        pager.innerHTML = '<span class="mz-pager__info">عرض ' + (start + 1) + '–' + Math.min(start + MZ_INV.per, rows.length) + ' من ' + rows.length + '</span>'
-          + '<div class="mz-pager__btns">'
-          + '<button class="mz-pagebtn" ' + (MZ_INV.page <= 1 ? 'disabled' : '') + ' onclick="ERP15.mzInvPage(' + (MZ_INV.page - 1) + ')">السابق</button>'
-          + '<span class="mz-pager__cur">' + MZ_INV.page + ' / ' + pages + '</span>'
-          + '<button class="mz-pagebtn" ' + (MZ_INV.page >= pages ? 'disabled' : '') + ' onclick="ERP15.mzInvPage(' + (MZ_INV.page + 1) + ')">التالي</button>'
-          + '</div>';
-      }
+      return;
+    }
+    var start = (MZ_INV.page - 1) * MZ_INV.per;
+    var pageRows = rows.slice(start, start + MZ_INV.per);
+    body.innerHTML = pageRows.map(function (r) {
+      var sel = MZ_INV.sel && MZ_INV.sel[r.id];
+      return '<tr onclick="ERP15.mzInvOpen(\'' + r.id + '\')">'
+        + '<td class="ck"><input type="checkbox" class="e15-cb" ' + (sel ? 'checked' : '') + ' onclick="event.stopPropagation();ERP15.mzInvSel(\'' + r.id + '\',this.checked)"></td>'
+        + '<td class="cell-link">' + E.esc(r.no) + '</td>'
+        + '<td>' + E.esc(r.customer) + '</td>'
+        + '<td>' + mzChip_(r.status) + '</td>'
+        + '<td>' + (r.channel === 'pos' ? 'نقطة بيع' : 'يدوي') + '</td>'
+        + '<td class="num"><span dir="ltr">' + mzDay_(r.date) + '</span></td>'
+        + '<td class="num"><span dir="ltr">' + mzDay_(r.due) + '</span></td>'
+        + '<td class="acts"><button class="rowico rowico--btn" title="طباعة" onclick="event.stopPropagation();ERP15.mzInvPrint(\'' + r.id + '\')">' + I.print + '</button></td>'
+        + '</tr>';
+    }).join('');
+    var pager = document.getElementById('mzInvPager');
+    if (pager) {
+      var pages = Math.max(1, Math.ceil(rows.length / MZ_INV.per));
+      pager.innerHTML = '<span class="mz-pager__info">عرض ' + (start + 1) + '–' + Math.min(start + MZ_INV.per, rows.length) + ' من ' + rows.length + '</span>'
+        + '<div class="mz-pager__btns">'
+        + '<button class="mz-pagebtn" ' + (MZ_INV.page <= 1 ? 'disabled' : '') + ' onclick="ERP15.mzInvPage(' + (MZ_INV.page - 1) + ')">السابق</button>'
+        + '<span class="mz-pager__cur">' + MZ_INV.page + ' / ' + pages + '</span>'
+        + '<button class="mz-pagebtn" ' + (MZ_INV.page >= pages ? 'disabled' : '') + ' onclick="ERP15.mzInvPage(' + (MZ_INV.page + 1) + ')">التالي</button>'
+        + '</div>';
     }
   };
 
@@ -607,8 +644,7 @@
     var r = null;
     MZ_INV.rows.forEach(function (x) { if (!r && String(x.id) === String(id)) r = x; });
     E.printDoc('invoice', null, false, r ? {
-      no: r.no, customer: r.customer, date: r.date, due: r.date,
-      items: [], total: r.total, paid: r.paid
+      no: r.no, customer: r.customer, date: r.date, due: r.due, items: [], total: r.total, paid: r.paid
     } : null);
   };
   E.mzInvOpen = function (id) {
@@ -626,8 +662,9 @@
       + '<div class="mz-grid4">'
       + '<div class="mz-field"><label>رقم الفاتورة</label><input value="' + E.esc(r.no) + '" disabled></div>'
       + '<div class="mz-field"><label>العميل</label><input value="' + E.esc(r.customer) + '" disabled></div>'
-      + '<div class="mz-field"><label>التاريخ</label><input value="' + E.date(r.date) + '" disabled></div>'
-      + '<div class="mz-field"><label>الحالة</label><input value="' + E.esc(r.status) + '" disabled></div>'
+      + '<div class="mz-field"><label>التاريخ</label><input value="' + mzDay_(r.date) + '" disabled></div>'
+      + '<div class="mz-field"><label>تاريخ الاستحقاق</label><input value="' + mzDay_(r.due) + '" disabled></div>'
+      + '<div class="mz-field"><label>قناة البيع</label><input value="' + (r.channel === 'pos' ? 'نقطة بيع' : 'يدوي') + '" disabled></div>'
       + '<div class="mz-field"><label>الإجمالي</label><input value="' + mzNum_(r.total) + '" disabled></div>'
       + '<div class="mz-field"><label>المدفوع</label><input value="' + mzNum_(r.paid) + '" disabled></div>'
       + '<div class="mz-field"><label>المتبقي</label><input value="' + mzNum_(r.remain) + '" disabled></div>'
