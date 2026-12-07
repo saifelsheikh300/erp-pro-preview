@@ -182,9 +182,23 @@
    + '<div class="mz-dash-grid">' + chart + cashCard + '</div>'
    + list + '</div>';
   var el = document.getElementById('mzBars');
-  if (el) { try { E.bars(el, monthly_(inv), { height: 200 }); } catch (e) {} }
+  if (el) {
+   try {
+    var now = new Date(), series = [];
+    for (var i = 5; i >= 0; i--) {
+     var d0 = new Date(now.getFullYear(), now.getMonth() - i, 1);
+     var v = inv.filter(function (r) {
+      if (r.status === 'draft') return false;
+      var d = r.date ? new Date(r.date) : null;
+      return d && !isNaN(d.getTime()) && d.getFullYear() === d0.getFullYear() && d.getMonth() === d0.getMonth();
+     }).reduce(function (s, r) { return s + E.total(r); }, 0);
+     series.push({ l: MONTHS_AR[d0.getMonth()], v: v });
+    }
+    E.bars(el, series, { height: 200 });
+   } catch (e) {}
+  }
  };
- var DEMO_TAG = '<span class="e15-demo-tag">وضع تجريبي — البيانات محلية</span>';
+ var DEMO_TAG = '<span class="e15-demo-tag">بيانات محلية</span>';
  function ic_(n) { return I[n] || ''; }
  function head_(o) {
   return '<div class="e15-head">'
