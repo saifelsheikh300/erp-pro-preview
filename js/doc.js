@@ -92,17 +92,24 @@
       + '<div class="ex-actions">' + (o.actions || '') + '</div></div>';
   };
   DOC.docHead_ = function (o) {
-    return '<div class="ex-form-head">'
-      + '<button class="ex-btn" onclick="' + (o.back || 'DOC.back_()') + '">‹ رجوع للقايمة</button>'
-      + '<div class="ex-doc">' + esc_(o.docNo || '') + '</div>'
+    return '<div class="erp-bc">'
+      + '<div class="erp-bc-path">'
+      + '<span class="erp-bc-root" style="cursor:pointer;" onclick="' + (o.back || 'DOC.back_()') + '">' + esc_(o.root || 'القايمة') + '</span>'
+      + '<span class="erp-bc-sep">/</span>'
+      + '<span class="erp-bc-cur">' + esc_(o.docNo || '') + '</span>'
       + (o.status || '')
-      + '<div class="ex-sub" style="margin-inline-start:auto;">' + esc_(o.meta || '') + '</div>'
-      + '</div>';
+      + '</div>'
+      + '<div class="erp-bc-actions">' + (o.actions || '') + '</div>'
+      + '</div>'
+      + (o.strip ? '<div class="erp-strip">' + esc_(o.strip) + '</div>' : '');
   };
   DOC.tabs_ = function (tabs) {
-    return '<div class="ex-tabs">' + tabs.map(function (t, i) {
-      return '<button class="ex-tab' + (i === 0 ? ' active' : '') + '" onclick="exTabs_(this,\'' + t.id + '\')">' + esc_(t.label) + '</button>';
+    return '<div class="erp-tabs">' + tabs.map(function (t, i) {
+      return '<button class="erp-tab' + (i === 0 ? ' active' : '') + '" data-pane="' + t.id + '" onclick="exTabs_(this,\'' + t.id + '\')">' + esc_(t.label) + '</button>';
     }).join('') + '</div>';
+  };
+  DOC.section_ = function (title, body) {
+    return '<div class="erp-section"><div class="erp-section-h">' + esc_(title) + '</div>' + body + '</div>';
   };
   DOC.panes_ = function (panes) {
     return panes.map(function (p, i) {
@@ -116,8 +123,16 @@
         + (b.onclick ? ' onclick="' + b.onclick + '"' : '') + '>' + esc_(b.label) + '</button>';
     }).join('') + '</div>';
   };
-  DOC.side_ = function (title, html) {
-    return '<div class="doc-side"><div class="doc-side-h">' + esc_(title) + '</div>' + html + '</div>';
+  DOC.side_ = function (title, html, docNo) {
+    return '<div class="erp-side">'
+      + '<div class="erp-side-doc">' + esc_(title) + '</div>'
+      + (docNo ? '<div class="erp-side-no">' + esc_(docNo) + '</div>' : '')
+      + '<div style="margin-top:10px;">'
+      + ['📎 المرفقات', '🏷️ الوسوم', '👤 إسناد', '🔗 مشاركة'].map(function (l) {
+          return '<div class="erp-side-row"><span>' + l + '</span><span class="erp-plus">+</span></div>';
+        }).join('')
+      + '</div>'
+      + '<div class="erp-meta">' + html + '</div></div>';
   };
   DOC.empty_ = function (icon, text) {
     return '<div class="doc-empty"><div class="doc-empty-ico">' + icon + '</div><div>' + esc_(text) + '</div></div>';
@@ -168,7 +183,8 @@
   function cuTable_() {
     var rows = cuFiltered_();
     if (!rows.length) return DOC.empty_('👥', cu.q ? 'مفيش عميل مطابق للبحث' : 'مفيش عملاء مسجّلين بعد');
-    var h = '<table class="ex-tbl"><thead><tr><th>العميل</th><th>التليفون</th><th class="num">الرصيد</th>'
+    var h = '<div class="erp-listbar"><span class="erp-count">' + rows.length + ' من ' + cu.rows.length + '</span></div>'
+      + '<table class="ex-tbl"><thead><tr><th style="width:28px;"><input type="checkbox" disabled></th><th>العميل</th><th>التليفون</th><th class="num">الرصيد</th>'
       + '<th class="num">إجمالي المشتريات</th><th class="num">حد الائتمان</th><th>الحالة</th></tr></thead><tbody>';
     var sumBal = 0;
     rows.forEach(function (c) {
@@ -176,6 +192,7 @@
       sumBal += bal;
       var over = lim > 0 && bal > lim;
       h += '<tr style="cursor:pointer;" onclick="DOC.go_(\'/customers/' + esc_(c.id) + '\')">'
+        + '<td><input type="checkbox" disabled></td>'
         + '<td><strong>' + esc_(c.name || '—') + '</strong></td>'
         + '<td>' + esc_(c.phone || '—') + '</td>'
         + '<td class="num">' + money_(bal) + '</td>'
@@ -183,7 +200,7 @@
         + '<td class="num">' + (lim > 0 ? money_(lim) : 'بدون حد') + '</td>'
         + '<td>' + DOC.pill('customer', over ? 'over' : 'saved') + '</td></tr>';
     });
-    h += '</tbody><tfoot><tr><td>الإجمالي · ' + rows.length + ' عميل</td><td></td>'
+    h += '</tbody><tfoot><tr><td colspan="3">الإجمالي · ' + rows.length + ' عميل</td>'
       + '<td class="num">' + money_(sumBal) + '</td><td colspan="3"></td></tr></tfoot></table>';
     return h;
   }
@@ -226,10 +243,13 @@
     var lim = Number(c.creditLimit) || 0, bal = Number(c.balance) || 0, over = lim > 0 && bal > lim;
     setContent_(
       DOC.docHead_({
-        docNo: 'عميل · ' + String(c.id).slice(0, 8).toUpperCase(),
+        root: 'العملاء',
+        docNo: (c.name || 'عميل'),
         status: DOC.pill('customer', over ? 'over' : 'saved'),
-        meta: esc_(c.phone || ''),
-        back: 'DOC.back_()'
+        back: 'DOC.back_()',
+        strip: 'بيانات العميل محفوظة ومقروءة من القاعدة — التعديل مقفول لحد موافقة سيف.',
+        actions: '<button class="ex-btn" onclick="DOC.back_()">‹ رجوع</button>'
+          + '<button class="ex-btn primary" disabled title="الكتابة على لايف مقفولة">✏️ تعديل</button>'
       })
       + '<div class="doc-wrap"><div class="doc-main">'
       + DOC.tabs_([
@@ -239,17 +259,18 @@
       ])
       + DOC.panes_([
         {
-          id: 'docCuMain', html: '<div class="ex-grid">'
-            + '<div class="field"><label>اسم العميل</label><input type="text" id="cuFName" value="' + esc_(c.name || '') + '" disabled></div>'
-            + '<div class="field"><label>التليفون</label><input type="text" id="cuFPhone" value="' + esc_(c.phone || '') + '" disabled></div>'
-            + '<div class="field" style="grid-column:1/-1;"><label>العنوان</label><input type="text" id="cuFAddress" value="' + esc_(c.address || '') + '" disabled></div>'
-            + '</div>'
+          id: 'docCuMain', html: DOC.section_('بيانات العميل', '<div class="erp-grid">'
+            + '<div class="erp-field"><label>اسم العميل</label><input type="text" id="cuFName" value="' + esc_(c.name || '') + '" disabled></div>'
+            + '<div class="erp-field"><label>التليفون</label><input type="text" id="cuFPhone" value="' + esc_(c.phone || '') + '" disabled></div>'
+            + '<div class="erp-field"><label>العنوان</label><input type="text" id="cuFAddress" value="' + esc_(c.address || '') + '" disabled></div>'
+            + '</div>')
         },
         {
-          id: 'docCuCredit', html: '<div class="ex-grid">'
-            + '<div class="field"><label>حد الائتمان</label><input type="text" value="' + (lim > 0 ? money_(lim) : 'بدون حد') + '" disabled></div>'
-            + '<div class="field"><label>الرصيد الحالي</label><input type="text" value="' + money_(bal) + '" disabled></div>'
-            + '</div>'
+          id: 'docCuCredit', html: DOC.section_('الائتمان', '<div class="erp-grid">'
+            + '<div class="erp-field"><label>حد الائتمان</label><input type="text" value="' + (lim > 0 ? money_(lim) : 'بدون حد') + '" disabled></div>'
+            + '<div class="erp-field"><label>الرصيد الحالي</label><input type="text" value="' + money_(bal) + '" disabled></div>'
+            + '<div class="erp-field"><label>إجمالي المشتريات</label><input type="text" value="' + money_(c.totalPurchases) + '" disabled></div>'
+            + '</div>')
         },
         { id: 'docCuLinked', html: '<div id="docCuLinkedBox">' + DOC.empty_('⏳', 'جاري تحميل المستندات المرتبطة...') + '</div>' }
       ])
@@ -257,13 +278,13 @@
         .concat(DOC.actions_('customer', 'saved', { id: c.id }))
         .concat([{ label: 'إلغاء', onclick: 'DOC.back_()' }]))
       + '</div>'
-      + DOC.side_('معلومات', DOC.kv_([
-        ['عدد الفواتير', String(c.invoicesCount || 0)],
-        ['إجمالي المشتريات', money_(c.totalPurchases)],
-        ['الرصيد', money_(bal)],
-        ['حد الائتمان', lim > 0 ? money_(lim) : 'بدون حد']
-      ]) + '<div class="doc-side-h" style="margin-top:14px;">سجل النشاط</div>'
-        + DOC.empty_('🗒️', 'مفيش جدول نشاط/ملاحظات في القاعدة — مسجّل كبند مطلوب.'))
+      + DOC.side_(c.name || 'عميل',
+          'عدد الفواتير: ' + (c.invoicesCount || 0) + '<br>'
+          + 'إجمالي المشتريات: ' + money_(c.totalPurchases) + '<br>'
+          + 'الرصيد: ' + money_(bal) + '<br>'
+          + 'حد الائتمان: ' + (lim > 0 ? money_(lim) : 'بدون حد')
+          + '<br><br>سجل النشاط: مفيش جدول نشاط/ملاحظات في القاعدة (بند مطلوب).',
+          String(c.phone || ''))
       + '</div>'
     );
     loadLinked_(c);
@@ -319,7 +340,8 @@
   function qTable_() {
     var rows = qRows_();
     if (!rows.length) return DOC.empty_('🧾', qt.loaded ? 'مفيش عروض أسعار بالحالة دي' : 'جاري التحميل');
-    var h = '<table class="ex-tbl"><thead><tr><th>رقم العرض</th><th>العميل</th><th>التاريخ</th>'
+    var h = '<div class="erp-listbar"><span class="erp-count">' + rows.length + ' من ' + qt.rows.length + '</span></div>'
+      + '<table class="ex-tbl"><thead><tr><th style="width:28px;"><input type="checkbox" disabled></th><th>رقم العرض</th><th>العميل</th><th>التاريخ</th>'
       + '<th class="num">الإجمالي</th><th>الحالة</th></tr></thead><tbody>';
     var tot = 0;
     rows.forEach(function (q) {
@@ -330,13 +352,14 @@
       var total = Number(qField_(q, ['total', 'grand_total', 'amount']) || 0);
       tot += total;
       h += '<tr style="cursor:pointer;" onclick="DOC.go_(\'/quotations/' + esc_(id) + '\')">'
+        + '<td><input type="checkbox" disabled></td>'
         + '<td><strong>' + esc_(num || String(id).slice(0, 8)) + '</strong></td>'
         + '<td>' + esc_(cust || '—') + '</td>'
         + '<td>' + esc_(date ? String(date).slice(0, 10) : '—') + '</td>'
         + '<td class="num">' + money_(total) + '</td>'
         + '<td>' + DOC.pill('quotation', qField_(q, ['status'])) + '</td></tr>';
     });
-    h += '</tbody><tfoot><tr><td>الإجمالي · ' + rows.length + ' عرض</td><td></td><td></td>'
+    h += '</tbody><tfoot><tr><td colspan="4">الإجمالي · ' + rows.length + ' عرض</td>'
       + '<td class="num">' + money_(tot) + '</td><td></td></tr></tfoot></table>';
     return h;
   }
@@ -374,16 +397,24 @@
     var total = Number(qField_(q, ['total', 'grand_total', 'amount']) || 0);
     setPageMeta_('عرض سعر', 'دورة حياة العرض والإجراءات المتاحة');
     setContent_(
-      DOC.docHead_({ docNo: 'عرض سعر · ' + num, status: DOC.pill('quotation', st), meta: cust, back: 'DOC.qtBack_()' })
+      DOC.docHead_({
+        root: 'عروض الأسعار', docNo: num, status: DOC.pill('quotation', st), back: 'DOC.qtBack_()',
+        strip: (st === 'draft' ? 'أرسل العرض للعميل عشان يبدأ دورة الحياة.' : (st === 'accepted' ? 'العرض مقبول — يمكن تحويله لأوردر.' : '')),
+        actions: '<button class="ex-btn" onclick="DOC.qtBack_()">‹ رجوع</button>'
+          + DOC.actions_('quotation', st, { id: id }).map(function (b) {
+              return '<button class="ex-btn primary" disabled title="' + esc_(b.title || '') + '">' + esc_(b.label) + '</button>';
+            }).join('')
+      })
       + '<div class="doc-wrap"><div class="doc-main">'
       + DOC.tabs_([{ id: 'docQtMain', label: 'بيانات العرض' }, { id: 'docQtItems', label: 'البنود' }, { id: 'docQtLife', label: 'دورة الحياة' }])
       + DOC.panes_([
-        { id: 'docQtMain', html: '<div class="ex-grid">'
-          + '<div class="field"><label>العميل</label><input type="text" value="' + esc_(cust || '—') + '" disabled></div>'
-          + '<div class="field"><label>الحالة</label><input type="text" value="' + esc_((DOC.STATUS.quotation[st] || [st || '—'])[0]) + '" disabled></div>'
-          + '<div class="field"><label>التاريخ</label><input type="text" value="' + esc_(String(qField_(q, ['quotation_date', 'date', 'created_at']) || '—').slice(0, 10)) + '" disabled></div>'
-          + '<div class="field"><label>الإجمالي</label><input type="text" value="' + money_(total) + '" disabled></div>'
-          + '</div>' },
+        { id: 'docQtMain', html: DOC.section_('بيانات العرض', '<div class="erp-grid">'
+          + '<div class="erp-field"><label>العميل</label><input type="text" value="' + esc_(cust || '—') + '" disabled></div>'
+          + '<div class="erp-field"><label>الحالة</label><input type="text" value="' + esc_((DOC.STATUS.quotation[st] || [st || '—'])[0]) + '" disabled></div>'
+          + '<div class="erp-field"><label>التاريخ</label><input type="text" value="' + esc_(String(qField_(q, ['quotation_date', 'date', 'created_at']) || '—').slice(0, 10)) + '" disabled></div>'
+          + '<div class="erp-field"><label>النوع</label><input type="text" value="' + esc_(qField_(q, ['quotation_type', 'type']) || '—') + '" disabled></div>'
+          + '<div class="erp-field"><label>الإجمالي</label><input type="text" value="' + money_(total) + '" disabled></div>'
+          + '</div>') },
         { id: 'docQtItems', html: '<div id="docQtItemsBox">' + DOC.empty_('⏳', 'جاري تحميل بنود العرض...') + '</div>' },
         { id: 'docQtLife', html: '<div class="doc-life">' + ['draft', 'sent', 'accepted', 'converted'].map(function (k, i) {
             var cur = ['draft', 'sent', 'accepted', 'converted'].indexOf(st);
@@ -393,12 +424,12 @@
       ])
       + DOC.foot_(DOC.actions_('quotation', st, { id: id }).concat([{ label: 'إلغاء', onclick: 'DOC.qtBack_()' }]))
       + '</div>'
-      + DOC.side_('معلومات', DOC.kv_([
-          ['الحالة', (DOC.STATUS.quotation[st] || [st || '—'])[0]],
-          ['الإجمالي', money_(total)],
-          ['النوع', esc_(qField_(q, ['quotation_type', 'type']) || '—')]
-        ]) + '<div class="doc-side-h" style="margin-top:14px;">سجل النشاط</div>'
-          + DOC.empty_('🗒️', 'مفيش جدول نشاط/ملاحظات في القاعدة — مسجّل كبند مطلوب.'))
+      + DOC.side_(cust || 'عرض سعر',
+          'الحالة: ' + (DOC.STATUS.quotation[st] || [st || '—'])[0] + '<br>'
+          + 'الإجمالي: ' + money_(total) + '<br>'
+          + 'النوع: ' + esc_(qField_(q, ['quotation_type', 'type']) || '—')
+          + '<br><br>سجل النشاط: مفيش جدول نشاط/ملاحظات في القاعدة (بند مطلوب).',
+          num)
       + '</div>'
     );
     loadQuotationItems_(id, total);
@@ -417,10 +448,10 @@
     if (!items || !items.length) {
       return DOC.empty_('📋', 'دالة عرض السعر رجّعت العرض من غير بنود — مفيش صفوف أضيف هنا.');
     }
-    var h = '<table class="ex-tbl"><thead><tr><th>الصنف</th><th class="num">الكمية</th><th class="num">السعر</th>'
-      + '<th class="num">الخصم</th><th class="num">الإجمالي</th></tr></thead><tbody>';
+    var h = '<table class="erp-items"><thead><tr><th style="width:28px;"></th><th style="width:34px;">#</th><th>الصنف</th><th>كود الصنف</th>'
+      + '<th class="num">الكمية</th><th class="num">السعر</th><th class="num">الخصم</th><th class="num">الإجمالي</th><th style="width:28px;"></th></tr></thead><tbody>';
     var sub = 0, dis = 0, tot = 0;
-    items.forEach(function (it) {
+    items.forEach(function (it, idx) {
       var name = pick_(it, ['item_name', 'name', 'description', 'product_name', 'label']);
       var code = pick_(it, ['item_code', 'code', 'sku', 'variant_code']);
       var qty = Number(pick_(it, ['qty', 'quantity']) || 0);
@@ -428,17 +459,20 @@
       var disc = Number(pick_(it, ['discount', 'discount_amount', 'disc']) || 0);
       var line = Number(pick_(it, ['line_total', 'total', 'amount', 'net_total']) || (qty * price - disc));
       sub += qty * price; dis += disc; tot += line;
-      h += '<tr><td><strong>' + esc_(name || code || '—') + '</strong>'
-        + (code && name ? '<div class="doc-code">' + esc_(code) + '</div>' : '') + '</td>'
+      h += '<tr><td><input type="checkbox" disabled></td><td>' + (idx + 1) + '</td>'
+        + '<td>' + esc_(name || '—') + '</td>'
+        + '<td class="erp-code">' + esc_(code || '—') + '</td>'
         + '<td class="num">' + qty + '</td>'
         + '<td class="num">' + money_(price) + '</td>'
         + '<td class="num">' + (disc ? money_(disc) : '—') + '</td>'
-        + '<td class="num">' + money_(line) + '</td></tr>';
+        + '<td class="num">' + money_(line) + '</td>'
+        + '<td style="color:var(--ex-muted);">✏️</td></tr>';
     });
-    h += '</tbody><tfoot><tr><td>الإجماليات · ' + items.length + ' بند</td><td class="num">'
-      + items.reduce(function (a, it) { return a + Number(pick_(it, ['qty', 'quantity']) || 0); }, 0) + '</td>'
+    h += '</tbody><tfoot><tr><td colspan="4" style="color:var(--ex-muted);">' + items.length + ' بند</td>'
+      + '<td class="num">' + items.reduce(function (a, it) { return a + Number(pick_(it, ['qty', 'quantity']) || 0); }, 0) + '</td>'
       + '<td class="num">' + money_(sub) + '</td><td class="num">' + (dis ? money_(dis) : '—') + '</td>'
-      + '<td class="num">' + money_(tot || head || 0) + '</td></tr></tfoot></table>';
+      + '<td class="num"><strong>' + money_(tot || head || 0) + '</strong></td><td></td></tr></tfoot></table>'
+      + '<div class="erp-addrow"><span class="erp-chip">＋ إضافة صف</span><span class="erp-chip">＋ إضافة متعدد</span></div>';
     return h;
   }
   async function loadQuotationItems_(id, total) {
@@ -475,6 +509,40 @@
     + '.doc-life-step{font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid var(--ex-border);color:var(--ex-muted);}'
     + '.doc-life-step.on{border-color:var(--ex-primary);color:var(--ex-primary);background:var(--ex-primary-soft);font-weight:700;}'
     + '.doc-life-sep{color:var(--ex-muted);font-size:12px;}'
-    + '.doc-code{font-size:11px;color:var(--ex-muted);margin-top:2px;}';
+    + '.doc-code{font-size:11px;color:var(--ex-muted);margin-top:2px;}'
+    // ===== لغة ERPNext البصرية =====
+    + '.erp-bc{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 2px 12px;flex-wrap:wrap;}'
+    + '.erp-bc-path{display:flex;align-items:center;gap:7px;font-size:13px;}'
+    + '.erp-bc-root{color:var(--ex-muted);}'
+    + '.erp-bc-sep{color:var(--ex-muted);opacity:.6;}'
+    + '.erp-bc-cur{font-weight:700;color:var(--ex-strong);}'
+    + '.erp-bc-actions{display:flex;align-items:center;gap:8px;}'
+    + '.erp-strip{background:var(--ex-info-bg);color:var(--ex-info-fg);border-radius:6px;padding:8px 12px;font-size:12.5px;margin-bottom:12px;}'
+    + '.erp-tabs{display:flex;gap:22px;border-bottom:1px solid var(--ex-border);margin-bottom:14px;}'
+    + '.erp-tab{background:none;border:0;padding:9px 0;font-size:13px;color:var(--ex-muted);cursor:pointer;border-bottom:2px solid transparent;font-family:inherit;}'
+    + '.erp-tab.active{color:var(--ex-strong);font-weight:700;border-bottom-color:var(--ex-strong);}'
+    + '.erp-section{border-top:1px solid var(--ex-border);padding:14px 0 4px;}'
+    + '.erp-section-h{font-size:13px;font-weight:700;color:var(--ex-strong);margin-bottom:10px;display:flex;align-items:center;gap:6px;}'
+    + '.erp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 18px;}'
+    + '@media (max-width:900px){.erp-grid{grid-template-columns:1fr 1fr;}}'
+    + '.erp-field label{display:block;font-size:11.5px;color:var(--ex-muted);margin-bottom:4px;}'
+    + '.erp-field input,.erp-field select{width:100%;box-sizing:border-box;padding:7px 10px;font-size:13px;font-family:inherit;'
+    + 'border:1px solid transparent;border-radius:6px;background:var(--ex-th-bg);color:var(--ex-strong);}'
+    + '.erp-field input:focus,.erp-field select:focus{outline:none;border-color:var(--ex-primary);background:var(--ex-panel-solid);}'
+    + '.erp-side{width:250px;border-inline-start:1px solid var(--ex-border);padding-inline-start:14px;}'
+    + '.erp-side-doc{font-size:13px;font-weight:700;color:var(--ex-strong);}'
+    + '.erp-side-no{font-size:12px;color:var(--ex-muted);margin-top:2px;}'
+    + '.erp-side-row{display:flex;align-items:center;justify-content:space-between;padding:9px 2px;font-size:13px;color:var(--ex-strong);border-bottom:1px solid var(--ex-border);cursor:default;}'
+    + '.erp-side-row .erp-plus{color:var(--ex-muted);font-weight:700;}'
+    + '.erp-meta{font-size:11.5px;color:var(--ex-muted);padding-top:10px;line-height:1.7;}'
+    + '.erp-items{width:100%;border-collapse:collapse;font-size:13px;}'
+    + '.erp-items th{font-size:11.5px;color:var(--ex-muted);font-weight:600;text-align:start;padding:8px 8px;border-bottom:1px solid var(--ex-border);background:var(--ex-th-bg);}'
+    + '.erp-items td{padding:8px;border-bottom:1px solid var(--ex-border);}'
+    + '.erp-items td.num,.erp-items th.num{text-align:end;}'
+    + '.erp-items .erp-code{font-family:ui-monospace,Menlo,monospace;font-size:12px;}'
+    + '.erp-addrow{display:flex;gap:8px;margin-top:10px;}'
+    + '.erp-chip{font-size:12px;padding:5px 10px;border-radius:6px;border:1px solid var(--ex-border);background:var(--ex-panel-solid);color:var(--ex-strong);cursor:default;}'
+    + '.erp-count{font-size:12px;color:var(--ex-muted);}'
+    + '.erp-listbar{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--ex-border);}'
   document.head.appendChild(st);
 })();

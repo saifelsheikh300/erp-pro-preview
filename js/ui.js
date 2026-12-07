@@ -430,6 +430,90 @@
     [800, 2000, 4000].forEach(function (ms) { setTimeout(build_, ms); });
   })();
 
+  // ---------- اختصارات Frappe desk: Ctrl+K / Ctrl+S / Esc ----------
+  (function () {
+    var css = document.createElement('style');
+    css.textContent = ''
+      + '.ex-qs-bg{position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:200;display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;}'
+      + '.ex-qs{width:min(560px,92vw);background:var(--ex-panel-solid);border:1px solid var(--ex-border);border-radius:10px;box-shadow:0 24px 60px rgba(0,0,0,.25);overflow:hidden;}'
+      + '.ex-qs input{width:100%;box-sizing:border-box;border:0;border-bottom:1px solid var(--ex-border);padding:14px 16px;font-size:14px;font-family:inherit;background:transparent;color:var(--ex-strong);outline:none;}'
+      + '.ex-qs-list{max-height:46vh;overflow:auto;}'
+      + '.ex-qs-item{display:flex;align-items:center;gap:10px;padding:10px 16px;font-size:13px;color:var(--ex-strong);cursor:pointer;}'
+      + '.ex-qs-item.sel,.ex-qs-item:hover{background:var(--ex-primary-soft);}'
+      + '.ex-qs-hint{padding:8px 16px;font-size:11.5px;color:var(--ex-muted);border-top:1px solid var(--ex-border);}';
+    document.head.appendChild(css);
+
+    var bg = null, input = null, listEl = null, items = [], sel = 0;
+
+    function close_() { if (bg && bg.parentNode) bg.parentNode.removeChild(bg); bg = null; input = null; listEl = null; }
+
+    function paint_() {
+      var q = (input.value || '').trim();
+      var hits = items.filter(function (it) { return !q || it.label.indexOf(q) >= 0 || it.key.indexOf(q) >= 0; }).slice(0, 30);
+      sel = 0;
+      listEl.innerHTML = hits.length ? hits.map(function (it, i) {
+        return '<div class="ex-qs-item' + (i === 0 ? ' sel' : '') + '" data-k="' + it.key + '">'
+          + '<span>' + it.icon + '</span><span>' + it.label + '</span>'
+          + '<span style="margin-inline-start:auto;font-size:11px;color:var(--ex-muted);">' + (it.module || '') + '</span></div>';
+      }).join('') : '<div class="ex-qs-hint">مفيش نتايج</div>';
+    }
+    function open_(prefill) {
+      close_();
+      var map = metaMap_();
+      items = Object.keys(map).map(function (k) { return { key: k, label: map[k].label, icon: map[k].icon, module: map[k].module }; })
+        .filter(function (it) { return allowed_(it); });
+      bg = document.createElement('div');
+      bg.className = 'ex-qs-bg';
+      bg.innerHTML = '<div class="ex-qs"><input type="text" placeholder="ابحث عن شاشة أو مستند… (Ctrl+K)">'
+        + '<div class="ex-qs-list"></div>'
+        + '<div class="ex-qs-hint">↑↓ للتنقل · Enter للفتح · Esc للإغلاق</div></div>';
+      document.body.appendChild(bg);
+      input = bg.querySelector('input'); listEl = bg.querySelector('.ex-qs-list');
+      input.value = prefill || '';
+      paint_();
+      input.focus();
+      input.addEventListener('input', paint_);
+      bg.addEventListener('click', function (ev) {
+        if (ev.target === bg) { close_(); return; }
+        var row = ev.target.closest('.ex-qs-item');
+        if (row) { var k = row.dataset.k; close_(); navigate(k); }
+      });
+      input.addEventListener('keydown', function (ev) {
+        var rows = listEl.querySelectorAll('.ex-qs-item');
+        if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+          ev.preventDefault();
+          if (!rows.length) return;
+          sel = Math.max(0, Math.min(rows.length - 1, sel + (ev.key === 'ArrowDown' ? 1 : -1)));
+          Array.prototype.forEach.call(rows, function (r, i) { r.classList.toggle('sel', i === sel); });
+        } else if (ev.key === 'Enter') {
+          ev.preventDefault();
+          var pick = rows[sel]; if (pick) { var k2 = pick.dataset.k; close_(); navigate(k2); }
+        }
+      });
+    }
+    window.exQuickSearch_ = open_;
+    window.exQuickSearchClose_ = close_;
+
+    function esc_() {
+      if (bg) { close_(); return true; }
+      var h = (location.hash || '').replace(/^#/, '');
+      if (/^\/(customers|quotations)\/.+/.test(h)) { location.hash = h.split('/').slice(0, 2).join('/'); return true; }
+      if (deskModule) { navigate('desktop'); return true; }
+      return false;
+    }
+
+    document.addEventListener('keydown', function (ev) {
+      var k = ev.key || '';
+      if ((ev.ctrlKey || ev.metaKey) && (k === 'k' || k === 'K')) { ev.preventDefault(); open_(''); return; }
+      if ((ev.ctrlKey || ev.metaKey) && (k === 's' || k === 'S')) {
+        ev.preventDefault();
+        try { showToast_('الحفظ على لايف مقفول لحد ما سيف يوافق على القالب', 'error'); } catch (e) {}
+        return;
+      }
+      if (k === 'Escape') { if (esc_()) ev.preventDefault(); }
+    });
+  })();
+
   var origNav = window.navigate;
   window.navigate = function (key) {
     try { window.__exPage_ = key; } catch (e) {}
