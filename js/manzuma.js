@@ -147,8 +147,7 @@
     side.className = 'mz-side';
     var collapsed = document.body.classList.contains('side-collapsed');
     if (collapsed) {
-      side.innerHTML = '<div class="brand"><div class="logo">م</div></div>'
-        + '<div class="company"><span class="av">E</span></div>'
+      side.innerHTML = '<div class="brand"><div class="logo">E</div></div>'
         + '<div class="groups">' + GROUPS.map(function (g, i) {
             return '<div class="mz-grp ico' + (g.k && active === g.k ? ' on' : '') + '" data-grp="' + i + '" title="' + g.n + '">' + svg(g.ic) + '</div>';
           }).join('') + '</div>'
@@ -183,8 +182,7 @@
         + ((g.kids && g.kids.length) ? '<span class="chev">' + svg(IC.chev) + '</span>' : '')
         + '</div>' + kids;
     }).join('');
-    side.innerHTML = '<div class="brand"><div class="logo">م</div><div><div class="t">منظومة</div><div class="s">MANZUMA</div></div></div>'
-      + '<div class="company"><span>Elsharkawy</span><span class="av">E</span></div>'
+    side.innerHTML = '<div class="brand"><div class="logo">E</div><div><div class="t">Elsharkawy</div><div class="s">ERP PRO</div></div></div>'
       + '<div class="groups">' + groups + '</div>'
       + '<div class="foot"><div class="row" data-foot="settings">' + svg(IC.gear) + '<span>الإعدادات</span></div>'
       + '<div class="row" data-foot="lang">' + svg(IC.globe) + '<span>English</span></div>'
