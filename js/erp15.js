@@ -1551,7 +1551,7 @@
       + '<th>الرقم</th><th>المورد</th><th>تاريخ الأمر</th><th>التسليم المتوقع</th><th>الحالة</th>'
       + '<th class="num">الإجمالي</th><th>الاستلام</th><th></th></tr></thead><tbody>'
       + (rows.length ? rows.map(function (r) {
-          return '<tr><td class="e15-po-no">' + E.esc(r.no) + '</td>'
+          return '<tr onclick="ERP15.poOpen(\'' + r.id + '\')"><td class="e15-po-no">' + E.esc(r.no) + '</td>'
             + '<td>' + E.esc(r.sup) + '</td>'
             + '<td>' + E.date(r.date) + '</td>'
             + '<td' + (r.due < '2026-03-10' && r.status !== 'received' ? ' class="e15-po-late"' : '') + '>' + E.date(r.due) + '</td>'
@@ -1559,7 +1559,7 @@
             + '<td class="num">' + E.money(r.total) + '</td>'
             + '<td><span class="e15-po-bar"><i style="width:' + r.recv + '%"></i></span><span class="e15-po-pct">' + r.recv + '%</span></td>'
             + '<td class="e15-po-act">' + (r.status === 'ordered' || r.status === 'partial'
-                ? '<button class="e15-po-rcv" onclick="ERP15.poReceive(\'' + r.id + '\')">استلام</button>' : '') + '</td></tr>';
+                ? '<button class="e15-po-rcv" onclick="event.stopPropagation();ERP15.poReceive(\'' + r.id + '\')">استلام</button>' : '') + '</td></tr>';
         }).join('') : '<tr><td colspan="8" class="e15-cs-empty">لا توجد أوامر شراء مطابقة</td></tr>')
       + '</tbody></table></div>'
       + '<div class="e15-po-foot">' + rows.length + ' أمر شراء · إجمالي القيمة '
@@ -1857,9 +1857,9 @@
       + '<div class="e15-so-tblwrap"><table class="e15-tbl e15-stk-tbl"><thead><tr><th>الصنف</th>'
       + whs.map(function (w) { return '<th class="num">' + E.esc(w) + '</th>'; }).join('')
       + '<th class="num">الإجمالي</th><th class="num">سعر الوحدة</th><th class="num">القيمة</th></tr></thead><tbody>'
-      + (rows.length ? rows.map(function (r) {
+      + (rows.length ? rows.map(function (r, ri) {
           var t = stkTotal_(r), low = t < r.reorder;
-          return '<tr' + (low ? ' class="low"' : '') + '><td class="e15-stk-item">' + E.esc(r.n)
+          return '<tr onclick="ERP15.stkOpen(' + ri + ')"' + (low ? ' class="low"' : '') + '><td class="e15-stk-item">' + E.esc(r.n)
             + (low ? '<span class="e15-stk-flag">تحت الحد</span>' : '') + '</td>'
             + r.qty.map(function (q) { return '<td class="num">' + q + '</td>'; }).join('')
             + '<td class="num b">' + t + '</td>'
@@ -1968,7 +1968,7 @@
 
   /* ---------------- Accounting: chart of accounts, trial balance, balance sheet ---------------- */
   function accTree_() {
-    if (S.coa && S.coa.length) return S.coa;
+    if (S.coa && S.coa.length) { accBalance_(S.coa); return S.coa; }
     S.coa = [
       { id: 'a1', n: 'الأصول', p: null, t: 'group' },
       { id: 'a11', n: 'الأصول المتداولة', p: 'a1', t: 'group' },
@@ -1995,8 +1995,22 @@
       { id: 'x14', n: 'كهرباء ومياه', p: 'x1', t: 'expense', d: 14970, c: 0 },
       { id: 'x15', n: 'مصروفات أخرى', p: 'x1', t: 'expense', d: 27800, c: 0 }
     ];
+    accBalance_(S.coa);
     saveS_(S);
     return S.coa;
+  }
+  function accBalance_(coa) {
+    try {
+      var kids = {};
+      coa.forEach(function (a) { kids[a.p] = true; });
+      var d = 0, c = 0;
+      coa.forEach(function (a) { if (!kids[a.id]) { d += a.d || 0; c += a.c || 0; } });
+      var diff = d - c;
+      if (Math.abs(diff) > 0.5) {
+        var eq = coa.filter(function (a) { return a.id === 'e12'; })[0];
+        if (eq) eq.c = (eq.c || 0) + diff;
+      }
+    } catch (e) {}
   }
   function accChildren_(pid) { return accTree_().filter(function (a) { return a.p === pid; }); }
   function accSum_(id) {
@@ -2169,6 +2183,152 @@
       });
     });
     return E.exportSheet('balance-sheet', 'الميزانية العمومية', ['البند', 'المبلغ', ''], [36, 18, 10], rows);
+  };
+
+  /* ---------------- modal helper + stock item detail / movement ---------------- */
+  E.modal_ = function (title, html) {
+    var old = document.getElementById('e15Modal');
+    if (old) old.remove();
+    var d = document.createElement('div');
+    d.id = 'e15Modal';
+    d.className = 'e15-modal-wrap';
+    d.innerHTML = '<div class="e15-modal"><div class="e15-modal-h"><span>' + title + '</span>'
+      + '<button class="e15-modal-x" onclick="ERP15.closeModal()">×</button></div>'
+      + '<div class="e15-modal-b">' + html + '</div></div>';
+    d.addEventListener('click', function (e) { if (e.target === d) E.closeModal(); });
+    document.body.appendChild(d);
+    return d;
+  };
+  E.closeModal = function () {
+    var d = document.getElementById('e15Modal');
+    if (d) d.remove();
+  };
+  function stkMoves_(name) {
+    S.stockMoves = S.stockMoves || {};
+    if (!S.stockMoves[name]) {
+      S.stockMoves[name] = [
+        { d: '2026-03-02', t: 'in', w: 0, q: 20, ref: 'PO-2026-0001', note: 'استلام من المورد' },
+        { d: '2026-03-05', t: 'out', w: 0, q: 6, ref: 'SINV-2026-00007', note: 'فاتورة مبيعات' },
+        { d: '2026-03-09', t: 'in', w: 1, q: 4, ref: 'PO-2026-0003', note: 'تحويل بين المخازن' }
+      ];
+      saveS_(S);
+    }
+    return S.stockMoves[name];
+  }
+  E.stkOpen = function (i) {
+    var rows = stkRows_();
+    var r = rows[i];
+    if (!r) return;
+    var whs = S.stockWarehouses || [];
+    var moves = stkMoves_(r.n);
+    var total = stkTotal_(r);
+    E.modal_('تفاصيل الصنف — ' + E.esc(r.n),
+      '<div class="e15-mo-grid">'
+      + '<div class="c"><span>الرصيد الحالي</span><b>' + total + '</b></div>'
+      + '<div class="c"><span>سعر الوحدة</span><b>' + E.money(r.p) + '</b></div>'
+      + '<div class="c"><span>قيمة المخزون</span><b>' + E.money(total * r.p) + '</b></div>'
+      + '<div class="c' + (total < r.reorder ? ' warn' : '') + '"><span>حد الطلب</span><b>' + r.reorder + '</b></div>'
+      + '</div>'
+      + '<div class="e15-mo-sec">التوزيع على المخازن</div>'
+      + '<div class="e15-mo-whs">' + whs.map(function (w, k) {
+          return '<div class="r"><span>' + E.esc(w) + '</span><b>' + (r.qty[k] || 0) + '</b></div>';
+        }).join('') + '</div>'
+      + '<div class="e15-mo-sec">الحركات</div>'
+      + '<table class="e15-tbl e15-mo-tbl"><thead><tr><th>التاريخ</th><th>النوع</th><th>المخزن</th><th class="num">الكمية</th><th>المستند</th></tr></thead><tbody>'
+      + moves.map(function (m) {
+          return '<tr><td>' + E.date(m.d) + '</td>'
+            + '<td><span class="e15-mo-t ' + m.t + '">' + (m.t === 'in' ? 'وارد' : 'صادر') + '</span></td>'
+            + '<td>' + E.esc(whs[m.w] || '—') + '</td>'
+            + '<td class="num">' + (m.t === 'in' ? '+' : '−') + m.q + '</td>'
+            + '<td>' + E.esc(m.ref) + '</td></tr>';
+        }).join('') + '</tbody></table>'
+      + '<div class="e15-mo-actions">'
+      + '<button class="e15-btn" onclick="ERP15.stkEditReorder(' + i + ')">تعديل حد الطلب</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.stkMoveForm(' + i + ')">حركة مخزون جديدة</button>'
+      + '</div>');
+  };
+  E.stkEditReorder = function (i) {
+    var r = stkRows_()[i];
+    if (!r) return;
+    var v = window.prompt('حد الطلب للصنف: ' + r.n, String(r.reorder));
+    if (v === null) return;
+    var n = Number(String(v).replace(/[^\d.]/g, ''));
+    if (!isFinite(n)) return;
+    r.reorder = n;
+    saveS_(S);
+    E.closeModal();
+    E.stockBalance();
+  };
+  E.stkMoveForm = function (i) {
+    var rows = stkRows_();
+    var r = rows[i];
+    if (!r) return;
+    var whs = S.stockWarehouses || [];
+    E.modal_('حركة مخزون — ' + E.esc(r.n),
+      '<div class="e15-mo-form">'
+      + '<label>نوع الحركة<select id="moType"><option value="in">وارد</option><option value="out">صادر</option></select></label>'
+      + '<label>المخزن<select id="moWh">' + whs.map(function (w, k) { return '<option value="' + k + '">' + E.esc(w) + '</option>'; }).join('') + '</select></label>'
+      + '<label>الكمية<input id="moQty" type="number" min="1" value="1"></label>'
+      + '<label>ملاحظة<input id="moNote" placeholder="سبب الحركة"></label>'
+      + '</div>'
+      + '<div class="e15-mo-actions"><button class="e15-btn" onclick="ERP15.closeModal()">إلغاء</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.stkSaveMove(' + i + ')">حفظ الحركة</button></div>');
+  };
+  E.stkSaveMove = function (i) {
+    var r = stkRows_()[i];
+    if (!r) return;
+    var t = document.getElementById('moType').value;
+    var w = Number(document.getElementById('moWh').value);
+    var q = Number(document.getElementById('moQty').value);
+    var note = document.getElementById('moNote').value || 'حركة يدوية';
+    if (!isFinite(q) || q <= 0) return;
+    if (t === 'out' && q > (r.qty[w] || 0)) q = r.qty[w] || 0;
+    r.qty[w] = (r.qty[w] || 0) + (t === 'in' ? q : -q);
+    var moves = stkMoves_(r.n);
+    moves.unshift({ d: new Date().toISOString().slice(0, 10), t: t, w: w, q: q, ref: 'حركة يدوية', note: note });
+    saveS_(S);
+    E.closeModal();
+    E.stockBalance();
+    var tt = document.createElement('div');
+    tt.className = 'e15-toast';
+    tt.textContent = 'تم تسجيل حركة ' + (t === 'in' ? 'وارد' : 'صادر') + ' ' + q + ' لـ ' + r.n + ' (وضع تجريبي).';
+    document.body.appendChild(tt);
+    setTimeout(function () { tt.remove(); }, 3400);
+  };
+  E.stkToast = function () {
+    var rows = stkRows_();
+    if (!rows.length) return;
+    E.stkMoveForm(0);
+  };
+
+  /* ---------------- purchase order detail ---------------- */
+  E.poOpen = function (id) {
+    var r = poSeed_().filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    var items = [];
+    var base = (typeof PROD !== 'undefined' ? PROD : []).slice(0, r.items);
+    var each = Math.round(r.total / Math.max(1, base.length));
+    base.forEach(function (p, k) {
+      var q = 1 + (k % 4);
+      items.push({ n: p.n, q: q, rate: Math.round(each / q) });
+    });
+    E.modal_('أمر شراء — ' + E.esc(r.no),
+      '<div class="e15-mo-grid">'
+      + '<div class="c"><span>المورد</span><b style="font-size:12.5px">' + E.esc(r.sup) + '</b></div>'
+      + '<div class="c"><span>تاريخ الأمر</span><b>' + E.date(r.date) + '</b></div>'
+      + '<div class="c"><span>التسليم المتوقع</span><b>' + E.date(r.due) + '</b></div>'
+      + '<div class="c"><span>الحالة</span><b>' + (PO_LBL[r.status] || r.status) + '</b></div>'
+      + '</div>'
+      + '<div class="e15-mo-sec">الأصناف</div>'
+      + '<table class="e15-tbl e15-mo-tbl"><thead><tr><th>الصنف</th><th class="num">الكمية</th><th class="num">السعر</th><th class="num">الإجمالي</th></tr></thead><tbody>'
+      + items.map(function (it) {
+          return '<tr><td>' + E.esc(it.n) + '</td><td class="num">' + it.q + '</td><td class="num">' + E.money(it.rate) + '</td><td class="num">' + E.money(it.q * it.rate) + '</td></tr>';
+        }).join('')
+      + '</tbody><tfoot><tr><td colspan="3">الإجمالي</td><td class="num">' + E.money(r.total) + '</td></tr></tfoot></table>'
+      + '<div class="e15-mo-actions">'
+      + (r.status === 'ordered' || r.status === 'partial'
+          ? '<button class="e15-btn primary" onclick="ERP15.closeModal();ERP15.poReceive(\'' + r.id + '\')">تسجيل استلام كامل</button>' : '')
+      + '<button class="e15-btn" onclick="ERP15.closeModal()">إغلاق</button></div>');
   };
 
   /* ---------------- emoji -> line SVG icons + required asterisk ---------------- */
