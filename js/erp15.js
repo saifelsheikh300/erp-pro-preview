@@ -808,6 +808,144 @@
       });
   };
 
+
+  /* ---------------- new shell: settings — company info ---------------- */
+  var MZ_SET = { id: null, form: null, saving: false, err: '', ok: '', loaded: false };
+
+  function setField_(o, k, v) { o[k] = v; }
+
+  E.mzSettings = function (section) {
+    var host = document.getElementById('app');
+    if (!host) return;
+    section = section || 'company';
+    host.innerHTML = '<div class="e15-page mz-page mz-settings">'
+      + '<div class="e15-head"><div class="e15-title">الإعدادات<span class="e15-count">معلومات الشركة</span></div>'
+      + '<div class="e15-head-actions"><button class="e15-btn" onclick="ERP15.mzSettings()" title="تحديث">' + I.refresh + 'تحديث</button></div></div>'
+      + '<section class="mz-form-section" id="mzCoBox"><p class="mz-loading">جاري التحميل…</p></section></div>';
+    MZ_SET.loaded = false;
+    E.mzSettingsLoad(0);
+  };
+
+  E.mzSettingsLoad = function (tries) {
+    tries = tries || 0;
+    var sb = mzSb_();
+    if (!sb) { if (tries < 30) setTimeout(function () { E.mzSettingsLoad(tries + 1); }, 400); return; }
+    var p1 = sb.from('companies').select('*').limit(1);
+    var p2 = sb.from('settings').select('key,value').in('key', ['company_email', 'currency', 'fiscal_year', 'company_stamp', 'brandName']);
+    Promise.all([p1, p2]).then(function (res) {
+      var row = (res[0] && res[0].data && res[0].data[0]) || null;
+      var st = {};
+      ((res[1] && res[1].data) || []).forEach(function (r) { st[r.key] = r.value; });
+      if (!row && tries < 30) { setTimeout(function () { E.mzSettingsLoad(tries + 1); }, 700); return; }
+      MZ_SET.id = row ? row.id : null;
+      MZ_SET.form = {
+        name: (row && row.name) || '',
+        name_en: (row && row.name_en) || '',
+        address: (row && row.address) || '',
+        phone: (row && row.phone) || '',
+        email: st.company_email || '',
+        tax_registration_number: (row && row.tax_registration_number) || '',
+        commercial_register: (row && row.commercial_register) || '',
+        currency: st.currency || '',
+        fiscal_year: st.fiscal_year || '',
+        logo_url: (row && row.logo_url) || '',
+        stamp: st.company_stamp || ''
+      };
+      MZ_SET.loaded = true;
+      E.mzSettingsPaint();
+    }, function (e) {
+      if (tries < 30) { setTimeout(function () { E.mzSettingsLoad(tries + 1); }, 700); return; }
+      var box = document.getElementById('mzCoBox');
+      if (box) box.innerHTML = '<p class="mz-err">تعذّر تحميل بيانات الشركة</p>';
+    });
+  };
+
+  E.mzSetField = function (k, v) { if (MZ_SET.form) { MZ_SET.form[k] = v; MZ_SET.ok = ''; } };
+
+  E.mzSetUpload = function (k, inp) {
+    var f = inp && inp.files && inp.files[0];
+    if (!f) return;
+    if (f.size > 400 * 1024) { MZ_SET.err = 'حجم الصورة أكبر من ٤٠٠ كيلوبايت'; E.mzSettingsPaint(); return; }
+    var fr = new FileReader();
+    fr.onload = function () { MZ_SET.form[k] = String(fr.result || ''); MZ_SET.err = ''; E.mzSettingsPaint(); };
+    fr.readAsDataURL(f);
+  };
+  E.mzClearUpload = function (k) { MZ_SET.form[k] = ''; E.mzSettingsPaint(); };
+
+  E.mzSettingsPaint = function () {
+    var box = document.getElementById('mzCoBox');
+    if (!box || !MZ_SET.form) return;
+    var f = MZ_SET.form;
+    var fld = function (k, label, ph) {
+      return '<div class="mz-field"><label>' + label + '</label><input value="' + E.esc(f[k] || '') + '" placeholder="' + E.esc(ph || '') + '" oninput="ERP15.mzSetField(\'' + k + '\',this.value)"></div>';
+    };
+    box.innerHTML = '<h2 class="mz-section-title">معلومات الشركة</h2>'
+      + '<div class="mz-grid4">'
+      + fld('name', 'اسم الشركة', 'الاسم اللي يظهر في الفواتير والتقارير')
+      + fld('name_en', 'الاسم التجاري', '')
+      + fld('phone', 'التليفون', '')
+      + fld('email', 'البريد الإلكتروني', '')
+      + fld('address', 'العنوان', '')
+      + fld('tax_registration_number', 'الرقم الضريبي', '')
+      + fld('commercial_register', 'السجل التجاري', '')
+      + fld('currency', 'العملة', 'جنيه مصري')
+      + fld('fiscal_year', 'السنة المالية', 'مثال: 2026')
+      + '</div>'
+      + '<div class="mz-uploadrow">'
+      + '<div class="mz-upload"><label>الشعار</label>'
+      + (f.logo_url ? '<div class="mz-upload__prev"><img src="' + E.esc(f.logo_url) + '" alt=""><button class="e15-ib" onclick="ERP15.mzClearUpload(\'logo_url\')" title="إزالة">×</button></div>'
+        : '<label class="mz-upload__empty">اضغط لرفع الشعار<input type="file" accept="image/*" hidden onchange="ERP15.mzSetUpload(\'logo_url\',this)"></label>')
+      + '</div>'
+      + '<div class="mz-upload"><label>الختم</label>'
+      + (f.stamp ? '<div class="mz-upload__prev"><img src="' + E.esc(f.stamp) + '" alt=""><button class="e15-ib" onclick="ERP15.mzClearUpload(\'stamp\')" title="إزالة">×</button></div>'
+        : '<label class="mz-upload__empty">اضغط لرفع الختم<input type="file" accept="image/*" hidden onchange="ERP15.mzSetUpload(\'stamp\',this)"></label>')
+      + '</div></div>'
+      + (MZ_SET.err ? '<p class="mz-err">' + E.esc(MZ_SET.err) + '</p>' : '')
+      + (MZ_SET.ok ? '<p class="mz-ok">' + E.esc(MZ_SET.ok) + '</p>' : '')
+      + '<div class="mz-savebar"><button class="e15-btn primary" onclick="ERP15.mzSettingsSave()"' + (MZ_SET.saving ? ' disabled' : '') + '>حفظ معلومات الشركة</button>'
+      + '<span class="mz-note">الاسم اللي تحفظه هنا هو اللي يظهر في هيدر الفواتير والتقارير والسايدبار وعنوان التبويب.</span></div>';
+  };
+
+  E.mzSettingsSave = function () {
+    var sb = mzSb_();
+    if (!sb || !MZ_SET.form) return;
+    var f = MZ_SET.form;
+    if (!String(f.name || '').trim()) { MZ_SET.err = 'اسم الشركة مطلوب'; MZ_SET.ok = ''; E.mzSettingsPaint(); return; }
+    MZ_SET.saving = true; MZ_SET.err = ''; MZ_SET.ok = '';
+    E.mzSettingsPaint();
+    var payload = {
+      name: String(f.name).trim(),
+      name_en: String(f.name_en || '').trim() || null,
+      address: String(f.address || '').trim() || null,
+      phone: String(f.phone || '').trim() || null,
+      tax_registration_number: String(f.tax_registration_number || '').trim() || null,
+      commercial_register: String(f.commercial_register || '').trim() || null,
+      logo_url: String(f.logo_url || '').trim() || null
+    };
+    var coQ = MZ_SET.id
+      ? sb.from('companies').update(payload).eq('id', MZ_SET.id)
+      : sb.from('companies').insert(payload).select('id').limit(1);
+    coQ.then(function (res) {
+      if (res.error) throw res.error;
+      var keys = [
+        ['company_email', String(f.email || '').trim()],
+        ['currency', String(f.currency || '').trim()],
+        ['fiscal_year', String(f.fiscal_year || '').trim()],
+        ['company_stamp', String(f.stamp || '')]
+      ];
+      return sb.from('settings').upsert(keys.map(function (k) { return { key: k[0], value: k[1] }; }), { onConflict: 'key' }).then(function (r2) {
+        if (r2.error) throw r2.error;
+        MZ_SET.saving = false; MZ_SET.ok = 'اتحفظت معلومات الشركة';
+        E.companyReload();
+        E.mzSettingsPaint();
+      });
+    }).catch(function (e) {
+      MZ_SET.saving = false;
+      MZ_SET.err = (e && e.message) || 'تعذّر الحفظ';
+      E.mzSettingsPaint();
+    });
+  };
+
   /* ---------------- chrome ---------------- */
   var DEMO_TAG = '<span class="e15-demo-tag">بيانات محلية</span>';
   function ic_(n) { return I[n] || ''; }
@@ -1165,8 +1303,9 @@
   };
 
   E.companyLoad = function (tries) {
+    tries = tries || 0;
     var sb = mzSb_();
-    if (!sb) { if ((tries || 0) < 20) setTimeout(function () { E.companyLoad((tries || 0) + 1); }, 300); return; }
+    if (!sb) { if (tries < 40) setTimeout(function () { E.companyLoad(tries + 1); }, 400); return; }
     var p1 = sb.from('companies').select('name,name_en,address,phone,tax_registration_number,commercial_register,logo_url,is_active').limit(1);
     var p2 = sb.from('settings').select('key,value').in('key', ['brandName', 'print_size']);
     Promise.all([p1, p2]).then(function (res) {
@@ -1182,11 +1321,24 @@
       E.CO.logo = String(c.logo_url || '').trim();
       E.CO.brand = String(st.brandName || '').trim();
       E.CO.printSize = String(st.print_size || '').trim();
-      E.CO.loaded = true;
-      E.applyCompany();
-    }, function () { E.CO.loaded = true; E.applyCompany(); });
+      var gotName = !!E.CO.name;
+      var gotBrand = !!E.CO.brand;
+      if (gotName || gotBrand) {
+        E.CO.loaded = true;
+        E.applyCompany();
+      } else if (tries < 40) {
+        setTimeout(function () { E.companyLoad(tries + 1); }, 700);
+      } else {
+        E.CO.loaded = true;
+        E.applyCompany();
+      }
+    }, function () {
+      if (tries < 40) setTimeout(function () { E.companyLoad(tries + 1); }, 700);
+      else { E.CO.loaded = true; E.applyCompany(); }
+    });
     setTimeout(E.applyCompany, 800);
   };
+  E.companyReload = function () { E.CO.loaded = false; E.companyLoad(0); };
 
   /* ---------------- print sizes ---------------- */
   E.PRINT_SIZES = {
@@ -1248,7 +1400,7 @@
       + '<div class="th-tot"><span>الإجمالي</span><b>' + E.money(tot) + '</b></div>'
       + '<div class="th-row"><span>المدفوع</span><b>' + E.money(paid) + '</b></div>'
       + '<div class="th-row"><span>المتبقي</span><b>' + E.money(remain) + '</b></div>'
-      + '<div class="th-qr">' + qrBox_() + '</div>'
+      + '<div class="th-qr">' + qrBox_().replace(/<span[^>]*>[\s\S]*?<\/span>/g, '') + '</div>'
       + '<div class="th-foot">' + E.esc(E.CO.phone ? 'هاتف: ' + E.CO.phone : '') + '</div>'
       + '</div>';
   }
@@ -1283,7 +1435,7 @@
     return '<div class="mz-print__sheet">'
       + '<header class="mz-print__head"><div class="co">'
       + (E.CO.logo ? '<img class="co__logo co__logo--img" src="' + E.esc(E.CO.logo) + '" alt="">'
-        : '<div class="co__logo">' + E.esc((E.companyName() || '?').trim().charAt(0)) + '</div>')
+        : '<div class="co__logo co__logo--empty" title="مكان الشعار"></div>')
       + '<div class="co__info"><b>' + E.esc(E.companyName() || '—') + '</b>'
       + (E.CO.address ? '<span>' + E.esc(E.CO.address) + '</span>' : '')
       + (E.CO.phone ? '<span>هاتف: ' + E.esc(E.CO.phone) + '</span>' : '')
