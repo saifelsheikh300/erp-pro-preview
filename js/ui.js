@@ -214,6 +214,29 @@
     + '.user-avatar{background:oklch(0.913 0 0) !important;color:oklch(0.205 0 0) !important;box-shadow:none !important;border:0 !important;}'
     + '.header-right>*:not(.ex-user-chip){filter:grayscale(1);}'
   document.head.appendChild(st);
+  // ---------- طبقة Frappe/ERPNext الرسمية (style منفصل) ----------
+  (function () {
+    var s2 = document.createElement('style');
+    s2.textContent = [
+      'html body,html body *{font-family:"Inter",system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif !important;}',
+      '.ex-navbar{height:48px !important;min-height:48px !important;background:#fff !important;border-bottom:1px solid var(--ex-border) !important;box-shadow:none !important;}',
+      '.user-avatar{background:oklch(0.913 0 0) !important;color:oklch(0.205 0 0) !important;box-shadow:none !important;border:0 !important;}',
+      '.header-right>*:not(.ex-user-chip){filter:grayscale(1);}',
+      '.ex-btn{height:28px !important;padding:0 10px !important;border-radius:6px !important;font-size:12px !important;font-weight:500 !important;box-shadow:none !important;}',
+      '.ex-btn.primary{background:var(--ex-primary) !important;border-color:var(--ex-primary) !important;color:#fff !important;font-weight:500 !important;}',
+      '.ex-tbl thead th{height:30px !important;font-size:11px !important;font-weight:600 !important;letter-spacing:0 !important;}',
+      '.ex-tbl td{height:30px !important;font-size:13px !important;}',
+      '.ex-tbl td.num,.ex-tbl th.num{font-weight:500 !important;}',
+      '.ex-tile{border-radius:8px !important;padding:12px !important;}',
+      '.ex-bar,.doc-panel,.erp-section,.doc-side{border-radius:8px !important;}',
+      '.doc-empty-ico,.ex-tile,.ex-mod{filter:grayscale(1);}',
+      '#pageTitle,.ex-ttl,h1{font-size:20px !important;font-weight:600 !important;letter-spacing:0 !important;}',
+      '#pageSubtitle,.ex-sub{font-size:12px !important;color:var(--ex-muted) !important;}'
+    ].join('');
+    document.head.appendChild(s2);
+  })();
+
+
 
   // ---------- ٢) الموديولات: مصدر واحد لسطح المكتب والسايدبار ----------
   // كل شاشة موجودة في البرنامج لازم تكون في موديول — أي شاشة مش مذكورة بتتضاف تلقائيًا لـ«المزيد»
