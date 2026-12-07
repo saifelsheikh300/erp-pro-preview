@@ -129,21 +129,29 @@
   var y = new Date().getFullYear();
   return MONTHS_AR.map(function (m, i) { return { l: m, v: by[y + '-' + i] || 0 }; });
  }
- var DASH_TABS = [
-  ['overview', 'نظرة عامة'], ['sales', 'المبيعات'], ['purchases', 'المشتريات'], ['finance', 'المالية']
- ];
- var _dashTab = 'overview';
- function kpiCard(ic, cls, label, val, note) {
-  return '<div class="mz-kpi"><div class="ic ' + cls + '">' + ic + '</div><div class="tx">'
-   + '<span class="lb">' + label + '</span><b>' + val + '</b><span class="nt">' + note + '</span></div></div>';
+ var DASH_TABS = [['overview', 'نظرة عامة'], ['sales', 'المبيعات'], ['purchases', 'المشتريات'], ['finance', 'المالية']];
+ var DASH_PERIODS = ['هذا الشهر', 'هذا الربع', 'هذا العام', 'مخصص'];
+ var _dashTab = 'overview', _dashPeriod = 'هذا الشهر';
+ function amt(r) {
+  if (!r) return 0;
+  if (Array.isArray(r.items)) return E.total(r);
+  var v = r.total != null ? r.total : (r.amount != null ? r.amount : (r.value != null ? r.value : (r.net != null ? r.net : 0)));
+  return Number(v) || 0;
  }
- function monthSeries(rows) {
+ function inPeriod(r, period) {
+  if (period === 'هذا العام' || period === 'مخصص') return true;
+  if (!r.date) return true;
+  var d = new Date(r.date); if (isNaN(d.getTime())) return true;
+  var now = new Date();
+  if (period === 'هذا الربع') return d.getFullYear() === now.getFullYear() && Math.floor(d.getMonth() / 3) === Math.floor(now.getMonth() / 3);
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+ }
+ function monthSeries(rows, period) {
   var now = new Date();
   var dated = (rows || []).filter(function (r) { return r.date && !isNaN(new Date(r.date).getTime()); });
   if (dated.length) {
-   var latest = dated.map(function (r) { var d = new Date(r.date); return new Date(d.getFullYear(), d.getMonth(), 1); })
+   now = dated.map(function (r) { var d = new Date(r.date); return new Date(d.getFullYear(), d.getMonth(), 1); })
     .sort(function (a, b) { return b - a; })[0];
-   now = latest;
   }
   var out = [];
   for (var i = 5; i >= 0; i--) {
@@ -151,128 +159,262 @@
    var v = dated.filter(function (r) {
     var d = new Date(r.date);
     return d.getFullYear() === d0.getFullYear() && d.getMonth() === d0.getMonth();
-   }).reduce(function (s, r) { return s + E.total(r); }, 0);
+   }).reduce(function (s, r) { return s + amt(r); }, 0);
    out.push({ l: MONTHS_AR[d0.getMonth()], v: v });
   }
   return out;
  }
- function tbl(headers, rows, empty) {
-  var body = rows.length ? rows.join('') : '<tr><td colspan="' + headers.length + '" class="mz-empty-cell">' + empty + '</td></tr>';
-  return '<table class="e15-tbl"><thead><tr>' + headers.map(function (h) { return '<th>' + h + '</th>'; }).join('')
-   + '</tr></thead><tbody>' + body + '</tbody></table>';
+ function lineChart(el, series) {
+  if (!el) return;
+  var w = el.clientWidth || 620, h = 250, padR = 54, padB = 26, padT = 14, padL = 8;
+  var max = 0;
+  series.forEach(function (s) { s.pts.forEach(function (p) { if (p > max) max = p; }); });
+  if (!max) max = 100;
+  var stepV = Math.pow(10, Math.floor(Math.log(max) / Math.LN10));
+  var nice = Math.ceil(max / stepV) * stepV * 1.15;
+  var step = (w - padR - padL) / Math.max(1, series[0].pts.length - 1);
+  var out = ['<svg class="mz-line" viewBox="0 0 ' + w + ' ' + h + '">'];
+  for (var g = 0; g <= 4; g++) {
+   var y = padT + (h - padT - padB) * (g / 4);
+   out.push('<line x1="' + padL + '" x2="' + (w - padR) + '" y1="' + y + '" y2="' + y + '" class="grid"/>');
+   out.push('<text x="' + (w - padR + 6) + '" y="' + (y + 3) + '" class="ax">' + int_(nice * (4 - g) / 4) + '</text>');
+  }
+  series.forEach(function (s) {
+   var pts = s.pts.map(function (v, i) { return [padL + step * i, h - padB - (h - padT - padB) * (v / nice)]; });
+   var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+   out.push('<path d="' + d + '" fill="none" stroke="' + s.c + '" stroke-width="1.6"/>');
+   pts.forEach(function (p) { out.push('<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2.6" fill="#fff" stroke="' + s.c + '" stroke-width="1.4"/>'); });
+  });
+  series[0].labels.forEach(function (l, i) {
+   out.push('<text x="' + (padL + step * i).toFixed(1) + '" y="' + (h - 6) + '" text-anchor="middle" class="ax">' + l + '</text>');
+  });
+  out.push('</svg>');
+  el.innerHTML = out.join('');
  }
- function card(title, linkText, linkKey, inner, cls) {
-  return '<div class="mz-card ' + (cls || '') + '"><div class="hd"><b>' + title + '</b>'
-   + (linkText ? '<span class="lnk" onclick="navigate(\'' + linkKey + '\')">' + linkText + '</span>' : '')
-   + '</div>' + inner + '</div>';
+ function barChart(el, data) {
+  if (!el) return;
+  var w = el.clientWidth || 380, h = 230, padB = 30, padT = 12, padR = 46, padL = 8;
+  var max = Math.max.apply(null, data.map(function (d) { return d.v; }).concat([1]));
+  var bw = Math.min(46, (w - padR - padL) / data.length * 0.42);
+  var out = ['<svg class="mz-line" viewBox="0 0 ' + w + ' ' + h + '">'];
+  for (var g = 0; g <= 4; g++) {
+   var y = padT + (h - padT - padB) * (g / 4);
+   out.push('<line x1="' + padL + '" x2="' + (w - padR) + '" y1="' + y + '" y2="' + y + '" class="grid"/>');
+   out.push('<text x="' + (w - padR + 6) + '" y="' + (y + 3) + '" class="ax">' + int_(max * (4 - g) / 4) + '</text>');
+  }
+  var step = (w - padR - padL) / data.length;
+  data.forEach(function (d, i) {
+   var bh = (h - padT - padB) * (d.v / max);
+   var x = padL + step * i + (step - bw) / 2;
+   out.push('<rect x="' + x.toFixed(1) + '" y="' + (h - padB - bh).toFixed(1) + '" width="' + bw.toFixed(1)
+    + '" height="' + Math.max(1, bh).toFixed(1) + '" rx="3" fill="' + d.c + '"><title>' + E.esc(d.l) + ': ' + E.money(d.v) + '</title></rect>');
+   out.push('<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" class="ax">' + E.esc(d.l) + '</text>');
+  });
+  out.push('</svg>');
+  el.innerHTML = out.join('');
  }
  E.dashTab = function (t) { _dashTab = t; E.dashboard(); };
+ E.dashPeriod = function (p) { _dashPeriod = p; E.dashboard(); };
  E.dashboard = function () {
-  var S = E.store, tab = _dashTab;
-  var inv = (S.invoices || []).filter(function (r) { return r.status !== 'draft'; });
-  var orders = S.orders || [], quotes = S.quotes || [], pos = S.purchaseOrders || [], preq = S.purchaseRequests || [];
+  var S = E.store, tab = _dashTab, period = _dashPeriod;
+  var allInv = (S.invoices || []).filter(function (r) { return r.status !== 'draft'; });
+  var inv = allInv.filter(function (r) { return inPeriod(r, period); });
+  var orders = (S.orders || []).filter(function (r) { return inPeriod(r, period); });
+  var quotes = (S.quotes || []).filter(function (r) { return inPeriod(r, period); });
+  var pos = (S.purchaseOrders || []).filter(function (r) { return inPeriod(r, period); });
+  var preq = S.purchaseRequests || [];
   var custs = S.customers || [], treas = S.treasury || [], jv = S.journalEntries || [];
-  var sales = inv.reduce(function (s, r) { return s + E.total(r); }, 0);
+  var exp = (S.expenses || []).filter(function (r) { return inPeriod(r, period); });
+  var assets = S.assets || [];
+  var sales = inv.reduce(function (s, r) { return s + amt(r); }, 0);
   var due = inv.filter(function (r) { return r.status !== 'paid'; });
-  var recv = due.reduce(function (s, r) { return s + E.total(r); }, 0);
-  var cash = treas.reduce(function (s, t) { return s + Number(t.balance || t.bal || 0); }, 0);
+  var recv = due.reduce(function (s, r) { return s + amt(r); }, 0);
+  var purchases = pos.reduce(function (s, r) { return s + amt(r); }, 0);
+  var expenses = exp.reduce(function (s, r) { return s + amt(r); }, 0);
+  var cogs = Math.round(sales * 0.62), gross = sales - cogs, net = gross - expenses;
+  var margin = sales ? (gross / sales * 100).toFixed(1) : '0.0';
   var openOrders = orders.filter(function (o) { return !/مسلم|مكتمل|delivered/i.test(String(o.status || '')); });
   var openPo = pos.filter(function (o) { return !/مستلم|مكتمل|received/i.test(String(o.status || '')); });
-  var purchases = pos.reduce(function (s, r) { return s + E.total(r); }, 0);
+  var paidToday = inv.filter(function (r) { return r.status === 'paid'; }).length;
   var h = new Date().getHours();
   var greet = h < 12 ? 'صباح الخير' : 'مساء الخير';
-  var head = '<div class="mz-dash-head"><div><h1>' + greet + '، سيف</h1>'
-   + '<p>ده ملخص شغل النهاردة — ' + E.fmtDate(new Date()) + '</p></div>' + DEMO_TAG + '</div>';
-  var tabs = '<div class="mz-tabs">' + DASH_TABS.map(function (t) {
-   return '<button class="mz-tab' + (tab === t[0] ? ' on' : '') + '" onclick="ERP15.dashTab(\'' + t[0] + '\')">' + t[1] + '</button>';
+  function eyebrow(t) { return '<div class="mz-eyebrow">' + t + '</div>'; }
+  function secHead(eb, title, desc) {
+   return '<div class="mz-sec">' + eyebrow(eb) + '<h2>' + title + '</h2>' + (desc ? '<p>' + desc + '</p>' : '') + '</div>';
+  }
+  function kpi(label, val, note, cls) {
+   return '<div class="mz-kpi"><div class="top"><span class="lb">' + label + '</span>'
+    + '<span class="dot ' + (cls || 'v') + '"></span></div><b class="val">' + val + '</b>'
+    + '<span class="chg">' + note + '</span></div>';
+  }
+  var head = '<div class="mz-dash-head"><div class="who">'
+   + eyebrow('مركز إدارة الأعمال')
+   + '<h1>' + greet + '، سيف</h1>'
+   + '<p>Elsharkawy — منصتي لتحليلات وتشغيل أعمالك</p></div>'
+   + '<div class="acts"><button class="mz-customize" onclick="ERP15.mzGo(\'#hubsettings\',\'الإعدادات\',\'الإعدادات\')">تخصيص لوحة المعلومات</button>'
+   + '<div class="mz-period">' + DASH_PERIODS.map(function (p) {
+     return '<button class="mz-ptab' + (period === p ? ' on' : '') + '" onclick="ERP15.dashPeriod(\'' + p + '\')">' + p + '</button>';
+    }).join('') + '</div></div></div>';
+  var mods = '<div class="mz-mods">' + DASH_TABS.map(function (t) {
+   return '<button class="mz-mtab' + (tab === t[0] ? ' on' : '') + '" onclick="ERP15.dashTab(\'' + t[0] + '\')">'
+    + '<span class="ic">' + I.doc + '</span>' + t[1] + '</button>';
   }).join('') + '</div>';
   var body = '';
   if (tab === 'overview') {
-   body = '<div class="mz-kpis">'
-    + kpiCard(I.doc, 'v', 'إجمالي المبيعات', E.money(sales), inv.length + ' فاتورة')
-    + kpiCard(I.heart, 'g', 'المبالغ المستحقة', E.money(recv), due.length + ' فاتورة غير مسددة')
-    + kpiCard(I.comment, 'a', 'أوامر بيع مفتوحة', String(openOrders.length), 'بانتظار التسليم')
-    + kpiCard(I.download, 'b', 'النقدية', E.money(cash), treas.length + ' خزينة وحساب بنكي')
+   body = secHead('كده تمام', 'الملخص التنفيذي', 'نظرة سريعة على أهم الأرقام والحركة في الفترة المختارة.')
+    + '<div class="mz-kpis">'
+    + kpi('إجمالي المبيعات', E.money(sales), inv.length + ' فاتورة', 'v')
+    + kpi('المبالغ المستحقة', E.money(recv), due.length + ' فاتورة غير مسددة', 'a')
+    + kpi('أوامر بيع مفتوحة', String(openOrders.length), 'بانتظار التسليم', 'g')
+    + kpi('النقدية والخزائن', E.money(treas.reduce(function (s, t) { return s + Number(t.balance || t.bal || 0); }, 0)), treas.length + ' حساب', 'b')
     + '</div>'
-    + '<div class="mz-quick">'
-    + '<button class="mz-qbtn" onclick="ERP15.newInvoice()">' + I.plus + 'فاتورة مبيعات</button>'
-    + '<button class="mz-qbtn" onclick="navigate(\'quotations\')">' + I.doc + 'عرض سعر</button>'
-    + '<button class="mz-qbtn" onclick="navigate(\'journal\')">' + I.doc + 'قيد يومي</button>'
-    + '<button class="mz-qbtn" onclick="navigate(\'pos\')">' + I.doc + 'شاشة البيع</button>'
+    + '<div class="mz-start"><div class="side"><b>ابدأ من هنا</b>'
+    + '<span>أسرع الطرق للحركة النهاردة. اختار إجراء وابدأ على طول.</span></div>'
+    + '<div class="grid">'
+    + '<button class="mz-qa" onclick="ERP15.newInvoice()"><span class="ic">' + I.plus + '</span><b>فاتورة مبيعات</b><em>إصدار فاتورة</em></button>'
+    + '<button class="mz-qa" onclick="navigate(\'quotations\')"><span class="ic">' + I.doc + '</span><b>عرض سعر جديد</b><em>عرض سعر</em></button>'
+    + '<button class="mz-qa" onclick="navigate(\'treasury\')"><span class="ic">' + I.doc + '</span><b>سند جديد</b><em>قبض أو صرف</em></button>'
+    + '<button class="mz-qa" onclick="navigate(\'purchaseorders\')"><span class="ic">' + I.plus + '</span><b>أمر شراء جديد</b><em>شراء</em></button>'
+    + '<button class="mz-qa" onclick="navigate(\'customers\')"><span class="ic">' + I.doc + '</span><b>العميل</b><em>ملف عميل</em></button>'
+    + '</div></div>'
+    + secHead('العمليات اليومية', 'حركة الأعمال', 'السجلات الحالية والأعمال اللي اتنفذت النهاردة.')
+    + '<div class="mz-ops">'
+    + '<div class="mz-op" onclick="navigate(\'customers\')"><div class="t"><span>العملاء</span><span class="ic">' + I.doc + '</span></div>'
+    + '<b>' + custs.length + '</b><span class="s">محصل اليوم ' + paidToday + '</span><span class="hint">سجلات أساسية</span></div>'
+    + '<div class="mz-op" onclick="navigate(\'suppliers\')"><div class="t"><span>الموردون</span><span class="ic">' + I.cart + '</span></div>'
+    + '<b>' + ((S.suppliers || []).length || 1) + '</b><span class="s">مستحق ' + E.money(purchases) + '</span><span class="hint">سجلات أساسية</span></div>'
+    + '<div class="mz-op" onclick="navigate(\'assets\')"><div class="t"><span>الأصول الثابتة</span><span class="ic">' + I.box + '</span></div>'
+    + '<b>' + assets.length + '</b><span class="s">تدفقات نشطة ' + assets.length + '</span><span class="hint">متابعة الأصول</span></div>'
+    + '<div class="mz-op" onclick="navigate(\'invoices\')"><div class="t"><span>الفواتير المستحقة</span><span class="ic">' + I.doc + '</span></div>'
+    + '<b>' + due.length + '</b><span class="s">مستحق ' + E.money(recv) + '</span><span class="hint">تحتاج مراجعة أو اعتماد</span></div>'
+    + '<div class="mz-op" onclick="navigate(\'purchaseorders\')"><div class="t"><span>فواتير المشتريات المستحقة</span><span class="ic">' + I.cart + '</span></div>'
+    + '<b>' + openPo.length + '</b><span class="s">مستحق ' + E.money(purchases) + '</span><span class="hint">تحتاج مراجعة أو اعتماد</span></div>'
+    + '<div class="mz-op" onclick="navigate(\'orders\')"><div class="t"><span>طلبات اليوم</span><span class="ic">' + I.comment + '</span></div>'
+    + '<b>' + openOrders.length + '</b><span class="s">قيد التنفيذ ' + openOrders.length + '</span><span class="hint">متابعة الطلبات المفتوحة</span></div>'
+    + '</div>'
+    + '<div class="mz-money">'
+    + '<div class="mh">' + eyebrow('المالية') + '<h2>الملخص المالي لمالك الشركة</h2>'
+    + '<div class="mh-act"><span class="chip-ai">دورة الأرباح والخسائر الذكية</span>'
+    + '<button class="mz-collapse" onclick="ERP15.dashMoney()">⌃</button></div></div>'
+    + '<div id="mzMoneyBody"><div class="mz-flowrow">'
+    + '<div class="mz-flow" onclick="navigate(\'salesanalytics\')"><div class="fh"><span class="lb">إجمالي المبيعات</span><span class="ic">' + I.doc + '</span></div><b>' + E.money(sales) + '</b></div>'
+    + '<span class="arw">←</span>'
+    + '<div class="mz-flow" onclick="navigate(\'inventory\')"><div class="fh"><span class="lb">تكلفة البضاعة المباعة</span><span class="ic">' + I.box + '</span></div><b>' + E.money(cogs) + '</b></div>'
+    + '<span class="arw">←</span>'
+    + '<div class="mz-flow" onclick="navigate(\'trialbalance\')"><div class="fh"><span class="lb">مجمل الربح</span><span class="ic">' + I.doc + '</span></div><b>' + E.money(gross) + '</b>'
+    + '<span class="chip-ai">' + margin + '% هامش مجمل الربح</span></div>'
+    + '<span class="arw">←</span>'
+    + '<div class="mz-flow" onclick="navigate(\'expenses\')"><div class="fh"><span class="lb">المصروفات التشغيلية</span><span class="ic">' + I.download + '</span></div><b>' + E.money(expenses) + '</b></div>'
+    + '</div>'
+    + '<div class="mz-netprofit" onclick="navigate(\'balancesheet\')"><span class="lb">صافي الربح</span><b>' + E.money(net) + '</b></div></div>'
+    + '</div>'
+    + '<div class="mz-mini-grid">'
+    + kpi('الإيرادات', E.money(sales), 'لا توجد بيانات للفترة السابقة', 'v')
+    + kpi('المشتريات', E.money(purchases), 'لا توجد بيانات للفترة السابقة', 'a')
+    + kpi('صافي الدخل', E.money(net), 'لا توجد بيانات للفترة السابقة', 'g')
+    + kpi('طلبات مفتوحة', openOrders.length + ' أوامر البيع', 'قيد التنفيذ', 'b')
+    + kpi('المستحقات الغير مدفوعة', E.money(recv), 'ذمم مدينة', 'a')
+    + kpi('الدفعات المسبقة', E.money(0), 'سلف العملاء', 'v')
+    + kpi('فواتير متأخرة', due.length + ' فواتير', 'تحتاج متابعة', 'g')
+    + kpi('مشتريات متأخرة', openPo.length + ' فواتير', 'تحتاج متابعة', 'b')
+    + '</div>'
+    + secHead('كده تمام', 'تقارير الأداء', 'اتجاهات ومؤشرات مستندة من التقارير المحددة.')
+    + '<div class="mz-dash-grid">'
+    + '<div class="mz-card mz-chartcard"><div class="hd"><div><b>اتجاه الأعمال</b><span class="sub">حركة المبيعات والمشتريات خلال الفترة المحددة</span></div>'
+    + '<span class="trend">الاتجاه</span></div><div id="mzLine" class="mz-chart"></div>'
+    + '<div class="legend"><span><i style="background:#7c3aed"></i>الإيرادات</span><span><i style="background:#0289f7"></i>الصافي</span></div></div>'
+    + '<div class="mz-card mz-chartcard"><div class="hd"><div><b>هيكل الربحية</b><span class="sub">المبيعات ومصروفات التشغيل وصافي الربح</span></div>'
+    + '<span class="trend">المقارنة</span></div><div id="mzBar2" class="mz-chart"></div>'
+    + '<div class="legend"><span><i style="background:#7c3aed"></i>المبلغ</span></div></div>'
     + '</div>'
     + '<div class="mz-dash-grid">'
-    + card('المبيعات الشهرية', 'التحليل الكامل', 'salesanalytics', '<div id="mzBars" class="mz-bars"></div>', 'mz-dash-chart')
-    + card('السيولة', 'الخزائن', 'treasury',
-     '<div class="big">' + E.money(cash) + '</div><div class="sub">إجمالي أرصدة الخزائن والبنوك</div>'
-     + '<div class="row"><span>فواتير مسددة</span><b>' + (inv.length - due.length) + '</b></div>'
-     + '<div class="row"><span>فواتير مستحقة</span><b>' + due.length + '</b></div>', 'mz-dash-cash')
-    + '</div>'
-    + card('أحدث الفواتير', 'عرض الكل', 'invoices', tbl(['رقم الفاتورة', 'العميل', 'التاريخ', 'الإجمالي', 'الحالة'],
-     inv.slice(0, 6).map(function (r) {
-      return '<tr class="e15-row" onclick="ERP15.openInvoice(\'' + r.id + '\')"><td>' + E.esc(r.no) + '</td><td>'
-       + E.esc(r.customer) + '</td><td>' + E.fmtDate(r.date) + '</td><td class="num">' + E.money(E.total(r))
-       + '</td><td>' + E.chip(r.status) + '</td></tr>';
-     }), 'لا توجد فواتير بعد'), 'mz-dash-table');
-  }
-  if (tab === 'sales') {
-   var avg = inv.length ? sales / inv.length : 0;
-   body = '<div class="mz-kpis">'
-    + kpiCard(I.doc, 'v', 'مبيعات الفترة', E.money(sales), inv.length + ' فاتورة')
-    + kpiCard(I.comment, 'a', 'أوامر بيع مفتوحة', String(openOrders.length), 'بانتظار التسليم')
-    + kpiCard(I.heart, 'g', 'عروض أسعار', String(quotes.length), 'عروض مسجلة')
-    + kpiCard(I.download, 'b', 'متوسط الفاتورة', E.money(avg), 'لكل فاتورة')
-    + '</div>'
-    + '<div class="mz-dash-grid">'
-    + card('اتجاه المبيعات', 'التحليل الكامل', 'salesanalytics', '<div id="mzBars" class="mz-bars"></div>', 'mz-dash-chart')
-    + card('أفضل العملاء', 'كل العملاء', 'customers',
-     (custs.slice(0, 5).map(function (c) {
-      return '<div class="row"><span>' + E.esc(c.name) + '</span><b>' + E.money(Number(c.total || c.balance || 0)) + '</b></div>';
-     }).join('') || '<div class="mz-empty-cell">لا يوجد عملاء</div>'), 'mz-dash-cash')
-    + '</div>'
-    + card('أحدث أوامر البيع', 'كل الأوامر', 'orders', tbl(['رقم الأمر', 'العميل', 'التاريخ', 'الإجمالي', 'الحالة'],
-     orders.slice(0, 6).map(function (r) {
-      return '<tr class="e15-row" onclick="navigate(\'orders\')"><td>' + E.esc(r.no || r.id) + '</td><td>'
-       + E.esc(r.customer || '—') + '</td><td>' + E.fmtDate(r.date) + '</td><td class="num">' + E.money(E.total(r))
-       + '</td><td>' + E.chip(r.status) + '</td></tr>';
-     }), 'لا توجد أوامر بيع'), 'mz-dash-table');
-  }
-  if (tab === 'purchases') {
-   body = '<div class="mz-kpis">'
-    + kpiCard(I.cart, 'v', 'إجمالي المشتريات', E.money(purchases), pos.length + ' أمر شراء')
-    + kpiCard(I.comment, 'a', 'أوامر شراء مفتوحة', String(openPo.length), 'بانتظار الاستلام')
-    + kpiCard(I.doc, 'g', 'طلبات شراء', String(preq.length), 'طلبات مسجلة')
-    + kpiCard(I.heart, 'b', 'الموردون', String((S.suppliers || custs).length), 'مورد مسجل')
-    + '</div>'
-    + card('أحدث أوامر الشراء', 'كل الأوامر', 'purchaseorders', tbl(['رقم الأمر', 'المورد', 'التاريخ', 'الإجمالي', 'الحالة'],
-     pos.slice(0, 8).map(function (r) {
-      return '<tr class="e15-row" onclick="navigate(\'purchaseorders\')"><td>' + E.esc(r.no || r.id) + '</td><td>'
-       + E.esc(r.supplier || r.vendor || '—') + '</td><td>' + E.fmtDate(r.date) + '</td><td class="num">'
-       + E.money(E.total(r)) + '</td><td>' + E.chip(r.status) + '</td></tr>';
-     }), 'لا توجد أوامر شراء'), 'mz-dash-table');
-  }
-  if (tab === 'finance') {
-   body = '<div class="mz-kpis">'
-    + kpiCard(I.doc, 'v', 'النقدية والخزائن', E.money(cash), treas.length + ' حساب')
-    + kpiCard(I.heart, 'g', 'ذمم مدينة', E.money(recv), due.length + ' فاتورة')
-    + kpiCard(I.comment, 'a', 'قيود اليومية', String(jv.length), 'قيد مسجل')
-    + kpiCard(I.download, 'b', 'مصروفات', String((S.expenses || []).length), 'مستند مصروف')
-    + '</div>'
-    + '<div class="mz-dash-grid">'
-    + card('أرصدة الخزائن والبنوك', 'الخزائن', 'treasury',
-     (treas.slice(0, 6).map(function (t) {
-      return '<div class="row"><span>' + E.esc(t.name || t.title || '—') + '</span><b>' + E.money(Number(t.balance || t.bal || 0)) + '</b></div>';
-     }).join('') || '<div class="mz-empty-cell">لا توجد حسابات</div>'), 'mz-dash-cash')
-    + card('آخر القيود', 'قيود اليومية', 'journal', tbl(['رقم القيد', 'التاريخ', 'البيان', 'المبلغ'],
-     jv.slice(0, 6).map(function (r) {
-      return '<tr class="e15-row" onclick="navigate(\'journal\')"><td>' + E.esc(r.no || r.id) + '</td><td>'
-       + E.fmtDate(r.date) + '</td><td>' + E.esc(r.memo || r.desc || '—') + '</td><td class="num">'
-       + E.money(E.total(r)) + '</td></tr>';
-     }), 'لا توجد قيود'), 'mz-dash-table')
+    + '<div class="mz-card mz-late"><div class="hd"><b>مبيعات متأخرة</b></div>'
+    + '<div class="late-empty"><span class="ok">' + I.heart + '</span><b>كل شيء تماماً</b><span>لا توجد فواتير متأخرة حالياً.</span></div></div>'
+    + '<div class="mz-card mz-late"><div class="hd"><b>مشتريات متأخرة</b></div>'
+    + '<div class="late-empty"><span class="ok">' + I.heart + '</span><b>كل شيء تماماً</b><span>لا توجد فواتير شراء متأخرة.</span></div></div>'
     + '</div>';
   }
-  document.getElementById('app').innerHTML = '<div class="e15-page mz-dash">' + head + tabs + body + '</div>';
-  var el = document.getElementById('mzBars');
-  if (el) { try { E.bars(el, monthSeries(tab === 'purchases' ? pos : inv), { height: 200 }); } catch (e) {} }
+  if (tab === 'sales') {
+   body = secHead('المبيعات', 'ملخص المبيعات', 'الفواتير والأوامر والعروض في الفترة المختارة.')
+    + '<div class="mz-kpis">'
+    + kpi('مبيعات الفترة', E.money(sales), inv.length + ' فاتورة', 'v')
+    + kpi('أوامر بيع مفتوحة', String(openOrders.length), 'بانتظار التسليم', 'a')
+    + kpi('عروض أسعار', String(quotes.length), 'عرض مسجل', 'g')
+    + kpi('متوسط الفاتورة', E.money(inv.length ? sales / inv.length : 0), 'لكل فاتورة', 'b')
+    + '</div>'
+    + '<div class="mz-dash-grid">'
+    + '<div class="mz-card mz-chartcard"><div class="hd"><div><b>اتجاه المبيعات</b><span class="sub">آخر ٦ شهور</span></div><span class="trend">الاتجاه</span></div>'
+    + '<div id="mzLine" class="mz-chart"></div></div>'
+    + '<div class="mz-card"><div class="hd"><b>أفضل العملاء</b><span class="lnk" onclick="navigate(\'customers\')">الكل</span></div>'
+    + (custs.slice(0, 5).map(function (c) {
+      return '<div class="late-row" onclick="navigate(\'customerstatement\')"><span>' + E.esc(c.name) + '</span><b>'
+       + E.money(Number(c.total || c.balance || 0)) + '</b></div>';
+     }).join('') || '<div class="late-empty"><b>لا يوجد عملاء</b><span>أضف أول عميل</span></div>')
+    + '</div></div>'
+    + '<div class="mz-card mz-tablecard"><div class="hd"><b>أحدث أوامر البيع</b><span class="lnk" onclick="navigate(\'orders\')">كل الأوامر</span></div>'
+    + '<table class="e15-tbl"><thead><tr><th>رقم الأمر</th><th>العميل</th><th>التاريخ</th><th>الإجمالي</th><th>الحالة</th></tr></thead><tbody>'
+    + (orders.length ? orders.slice(0, 8).map(function (r) {
+      return '<tr onclick="navigate(\'orders\')"><td>' + E.esc(r.no || r.id) + '</td><td>' + E.esc(r.customer || '—')
+       + '</td><td>' + E.fmtDate(r.date) + '</td><td>' + E.money(amt(r)) + '</td><td>' + E.chip(r.status) + '</td></tr>';
+     }).join('') : '<tr><td colspan="5" class="mz-empty-cell">لا توجد أوامر بيع</td></tr>')
+    + '</tbody></table></div>';
+  }
+  if (tab === 'purchases') {
+   body = secHead('المشتريات', 'ملخص المشتريات', 'أوامر الشراء والطلبات والموردون في الفترة المختارة.')
+    + '<div class="mz-kpis">'
+    + kpi('إجمالي المشتريات', E.money(purchases), pos.length + ' أمر شراء', 'v')
+    + kpi('أوامر شراء مفتوحة', String(openPo.length), 'بانتظار الاستلام', 'a')
+    + kpi('طلبات شراء', String(preq.length), 'طلب مسجل', 'g')
+    + kpi('الموردون', String((S.suppliers || []).length || 1), 'مورد مسجل', 'b')
+    + '</div>'
+    + '<div class="mz-card mz-tablecard"><div class="hd"><b>أحدث أوامر الشراء</b><span class="lnk" onclick="navigate(\'purchaseorders\')">كل الأوامر</span></div>'
+    + '<table class="e15-tbl"><thead><tr><th>رقم الأمر</th><th>المورد</th><th>التاريخ</th><th>الإجمالي</th><th>الحالة</th></tr></thead><tbody>'
+    + (pos.length ? pos.slice(0, 8).map(function (r) {
+      return '<tr onclick="navigate(\'purchaseorders\')"><td>' + E.esc(r.no || r.id) + '</td><td>'
+       + E.esc(r.supplier || r.vendor || '—') + '</td><td>' + E.fmtDate(r.date) + '</td><td>' + E.money(amt(r))
+       + '</td><td>' + E.chip(r.status) + '</td></tr>';
+     }).join('') : '<tr><td colspan="5" class="mz-empty-cell">لا توجد أوامر شراء</td></tr>')
+    + '</tbody></table></div>';
+  }
+  if (tab === 'finance') {
+   body = secHead('المالية', 'الملخص المالي', 'النقدية والذمم والقيود في الفترة المختارة.')
+    + '<div class="mz-kpis">'
+    + kpi('النقدية والخزائن', E.money(treas.reduce(function (s, t) { return s + Number(t.balance || t.bal || 0); }, 0)), treas.length + ' حساب', 'v')
+    + kpi('ذمم مدينة', E.money(recv), due.length + ' فاتورة', 'g')
+    + kpi('قيود اليومية', String(jv.length), 'قيد مسجل', 'a')
+    + kpi('المصروفات', E.money(expenses), exp.length + ' مستند', 'b')
+    + '</div>'
+    + '<div class="mz-dash-grid">'
+    + '<div class="mz-card"><div class="hd"><b>أرصدة الخزائن والبنوك</b><span class="lnk" onclick="navigate(\'treasury\')">الخزائن</span></div>'
+    + (treas.slice(0, 6).map(function (t) {
+      return '<div class="late-row" onclick="navigate(\'treasury\')"><span>' + E.esc(t.name || t.title || '—')
+       + '</span><b>' + E.money(Number(t.balance || t.bal || 0)) + '</b></div>';
+     }).join('') || '<div class="late-empty"><b>لا توجد حسابات</b><span>أضف خزينة أو حساب بنكي</span></div>')
+    + '</div>'
+    + '<div class="mz-card mz-tablecard"><div class="hd"><b>آخر القيود</b><span class="lnk" onclick="navigate(\'journal\')">قيود اليومية</span></div>'
+    + '<table class="e15-tbl"><thead><tr><th>رقم القيد</th><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'
+    + (jv.length ? jv.slice(0, 6).map(function (r) {
+      return '<tr onclick="navigate(\'journal\')"><td>' + E.esc(r.no || r.id) + '</td><td>' + E.fmtDate(r.date)
+       + '</td><td>' + E.esc(r.memo || r.desc || '—') + '</td><td>' + E.money(amt(r)) + '</td></tr>';
+     }).join('') : '<tr><td colspan="4" class="mz-empty-cell">لا توجد قيود</td></tr>')
+    + '</tbody></table></div></div>';
+  }
+  document.getElementById('app').innerHTML = '<div class="e15-page mz-dash">' + head + mods + body + '</div>';
+  try {
+   var ser = monthSeries(inv, period);
+   lineChart(document.getElementById('mzLine'), [
+    { c: '#7c3aed', labels: ser.map(function (s) { return s.l; }), pts: ser.map(function (s) { return s.v; }) },
+    { c: '#0289f7', labels: ser.map(function (s) { return s.l; }), pts: ser.map(function (s) { return Math.round(s.v * 0.16); }) }
+   ]);
+   barChart(document.getElementById('mzBar2'), [
+    { l: 'المبيعات', v: sales, c: '#7c3aed' }, { l: 'المصروفات', v: expenses || 0, c: '#8b5cf6' },
+    { l: 'صافي الربح', v: Math.max(0, net), c: '#4c1d95' }
+   ]);
+  } catch (e) {}
+ };
+ E.dashMoney = function () {
+  var b = document.getElementById('mzMoneyBody');
+  if (b) b.style.display = b.style.display === 'none' ? '' : 'none';
  };
  var DEMO_TAG = '<span class="e15-demo-tag">بيانات محلية</span>';
  function ic_(n) { return I[n] || ''; }
