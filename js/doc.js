@@ -558,9 +558,13 @@
   window.renderCustomersPage = renderCustomers_;
   window.renderQuotationsPage = renderQuotations_;
   window.cuOpenForm_ = function (id) { DOC.go_('/customers/' + id); };
-  function docRouteTick_() { setTimeout(function () { try { DOC.render_(); } catch (e) {} }, 80); }
+  function docRouteTick_() {
+    [80, 350, 900].forEach(function (ms) {
+      setTimeout(function () { try { if (DOC.route_()) DOC.render_(); } catch (e) {} }, ms);
+    });
+  }
   window.addEventListener('hashchange', docRouteTick_);
-  window.addEventListener('load', function () { if (/^#\/(customers|quotations)/.test(location.hash || '')) docRouteTick_(); });
+  window.addEventListener('load', docRouteTick_);
 
   /* CSS القالب */
   var st = document.createElement('style');
