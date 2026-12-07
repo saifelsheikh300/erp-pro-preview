@@ -298,7 +298,7 @@
         it.classList.add('on');
         var k = it.dataset.k;
         try {
-          if (k === 'home') { if (typeof navigate === 'function') navigate('dashboard'); }
+          if (k === 'home') { if (typeof navigate === 'function') navigate('desktop'); }
           else if (k === 'search') { if (window.DOC && DOC.qs_) DOC.qs_(); }
           else if (k === 'list') { if (typeof navigate === 'function') navigate('orders'); }
           else if (k === 'chart') { if (typeof navigate === 'function') navigate('reports'); }
@@ -782,7 +782,20 @@
 
   // سطح المكتب هو الصفحة الرئيسية أول ما تدخل
   try {
-    if (!sessionStorage.getItem('lastPage_')) { setTimeout(function () { try { navigate('desktop'); } catch (e) {} }, 900); }
+    (function () {
+      var userNav = false;
+      document.addEventListener('click', function (ev) {
+        try { if (ev.target.closest('.nav-item, .ex-tile, .ex-mod, .ex-ws-item, .ex-rail-i')) userNav = true; } catch (e) {}
+      }, true);
+      function land_() {
+        if (userNav) return;
+        var h = location.hash || '';
+        if (h.indexOf('#/customers') === 0 || h.indexOf('#/quotations') === 0) return;
+        try { navigate('desktop'); } catch (e) {}
+        try { if (location.hash !== '#/desktop') location.hash = '#/desktop'; } catch (e) {}
+      }
+      [400, 1200, 2200].forEach(function (ms) { setTimeout(land_, ms); });
+    })();
   } catch (e) {}
 
   var AR = '\\u0621-\\u064A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED';
