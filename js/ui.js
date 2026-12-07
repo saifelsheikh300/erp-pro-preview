@@ -174,7 +174,7 @@
   function metaMap_() {
     var map = {};
     try {
-      (window.NAV_GROUPS || []).forEach(function (g) {
+      (typeof NAV_GROUPS !== 'undefined' ? NAV_GROUPS : []).forEach(function (g) {
         (g.items || []).forEach(function (it) { map[it.key] = { label: it.label, icon: it.icon, module: it.module }; });
       });
     } catch (e) {}
