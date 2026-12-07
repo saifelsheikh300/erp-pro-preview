@@ -114,7 +114,7 @@
     var step = (w - padR - padL) / data.length;
     data.forEach(function (d, i) {
       var bh = (h - padT - padB) * (d.v / nice), x = padL + step * i + (step - bw) / 2, y = h - padB - bh;
-      out.push('<rect class="bar" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, bh).toFixed(1) + '" rx="1.5"><title>' + E.esc(d.l) + ': ' + nf_(d.v) + '</title></rect>');
+      out.push('<rect class="bar" style="fill:' + (d.c || '') + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, bh).toFixed(1) + '" rx="1.5"><title>' + E.esc(d.l) + ': ' + nf_(d.v) + '</title></rect>');
       if (i % 2 === 0) out.push('<text class="axis" x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 6) + '" text-anchor="middle">' + E.esc(d.l) + '</text>');
     });
     out.push('</svg>');
@@ -188,7 +188,7 @@
 
   function table_() {
     var rows = rows_();
-    var h = '<table class="e15-tbl"><thead><tr>'
+    var h = '<table class="e15-tbl e15-grid-tbl"><thead><tr>'
       + '<th class="ck"><input type="checkbox" class="e15-cb" onclick="ERP15.all(this)"></th>'
       + th_('customer', 'العميل') + th_('no', 'رقم الفاتورة') + th_('company', 'الشركة') + th_('date', 'التاريخ')
       + th_('status', 'الحالة') + th_('total', 'الإجمالي', 'num') + '<th class="acts"></th></tr></thead><tbody>';
@@ -445,7 +445,7 @@
       return '<div class="e15-card e15-numcard"><div class="lbl">' + E.esc(c[0]) + '</div><div class="val">' + E.money(c[1]()) + '</div></div>';
     }).join('');
     box.innerHTML = '<div class="e15-page">'
-      + head_({ title: w.title, badge: DEMO_TAG, actions: '<button class="e15-btn primary" onclick="ERP15.listInvoices()">' + I.plus + 'إضافة فاتورة مبيعات</button>' })
+      + head_({ title: w.title, badge: DEMO_TAG, actions: '<button class="e15-btn">عرض منسدل ' + I.chevron + '</button><button class="e15-ib" onclick="ERP15.workspace(\'' + modId + '\')" title="تحديث">' + I.refresh + '</button>' })
       + '<div class="e15-dash"><div class="e15-card e15-chartcard"><div class="ch-head"><div class="ch-title">الربح والخسارة</div>'
       + '<div class="ch-tools"><button class="e15-ib">' + I.dots + '</button></div></div><div class="e15-chartbox" id="e15Chart"></div></div></div>'
       + '<div class="e15-cards4">' + cards + '</div>'
@@ -460,7 +460,7 @@
         }).join('')
       + '</div></div>';
     E.bars(document.getElementById('e15Chart'), [
-      { l: 'الإيرادات', v: 363000 }, { l: 'المصروفات', v: 47000 }, { l: 'صافي الربح', v: 316000 }
+      { l: 'الإيرادات', v: 363000, c: '#e879a6' }, { l: 'نفقة', v: 47000, c: '#4c8bf5' }, { l: 'صافي الربح', v: 316000, c: '#7f9f3f' }
     ]);
     return true;
   };
