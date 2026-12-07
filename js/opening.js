@@ -337,7 +337,7 @@
           '<div><label style="font-size:12px;opacity:.7;">تاريخ الافتتاح</label>' +
             '<input type="text" id="opDateTxt" inputmode="numeric" placeholder="يوم/شهر/سنة" value="' + esc_(isoToDmy_(op.date)) + '" ' +
             'oninput="opSetDateText_(this.value, this)" onblur="opDateBlur_(this)" style="padding:7px;margin-top:4px;display:block;width:150px;direction:ltr;text-align:center;"' + (op.canEdit ? '' : ' disabled') + '></div>' +
-          '<div style="font-size:12px;opacity:.65;padding-bottom:9px;">الصيغة: يوم/شهر/سنة</div>' +
+          '<div style="font-size:12px;opacity:.65;padding-bottom:9px;">الصيغة: يوم/شهر/سنة · ولازم يكون قبل أول حركة مسجلة في النظام</div>' +
           '<div style="font-size:13px;opacity:.8;">' +
             (op.report && op.report.hasOpening ? ('محفوظ حالياً: <b>' + esc_(op.report.openingDate || '') + '</b>') : 'لسه مفيش أرصدة محفوظة') +
           '</div>' +
@@ -424,6 +424,14 @@
   window.opSetStock_ = function (code, field, inp) {
     op.stock[code] = op.stock[code] || {};
     op.stock[code][field] = inp.value;
+    // نقرا الخانتين من الصف نفسه، عشان التكلفة اللي جاية جاهزة تتسجل حتى لو المستخدم غيّر الكمية بس
+    var row = inp.closest ? inp.closest('tr') : null;
+    if (row) {
+      var q = row.querySelector('input[data-op-qty]');
+      var c = row.querySelector('input[data-op-cost]');
+      if (q) op.stock[code].qty = q.value;
+      if (c) op.stock[code].cost = c.value;
+    }
     refreshSummary_();
   };
   window.opSetEquity_ = function (v) { op.equity = v === '' ? 0 : Number(v); refreshSummary_(); };
@@ -431,7 +439,12 @@
   window.opToggleLegacy_ = function (on) { op.replaceLegacy = !!on; };
   window.opFillDifference_ = function () {
     var t = totals_();
-    op.equity = num_(num_(op.equity) + t.difference);
+    var next = num_(num_(op.equity) + t.difference);
+    if (next < 0) {
+      toast_('مينفعش الفرق يتحط في رأس المال بالسالب — الأصول أقل من الالتزامات (' + money_(t.assets) + ' مقابل ' + money_(t.liabilities) + ')', 'error');
+      return;
+    }
+    op.equity = next;
     var inp = document.getElementById('opEqAmt');
     if (inp) inp.value = op.equity || '';
     refreshSummary_();
