@@ -474,6 +474,51 @@
     return true;
   };
 
+
+  /* ---------------- ERPNext-style module sidebar ---------------- */
+  var MODS = [['accounting', 'المحاسبة'], ['sales', 'المبيعات'], ['purchasing', 'المشتريات'], ['inventory', 'المخازن'],
+    ['assets', 'الأصول الثابتة'], ['hr', 'الموارد البشرية'], ['reports', 'التقارير'], ['admin', 'الإدارة'], ['more', 'المزيد']];
+  var MICO = {
+    accounting: '<path d="M6 3h12v18H6z"/><path d="M9 7h6M9 11h2M13 11h2M9 15h2M13 15h2"/>',
+    sales: '<circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/><path d="M3 4h2l2.4 10h10L20 7H6"/>',
+    purchasing: '<path d="M3 7h10v9H3z"/><path d="M13 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/>',
+    inventory: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>',
+    assets: '<path d="M3 9 12 4l9 5"/><path d="M5 10v9M9.5 10v9M14.5 10v9M19 10v9"/><path d="M3 20h18"/>',
+    hr: '<circle cx="9" cy="9" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 6.5a3 3 0 0 1 0 5.6"/><path d="M17.5 19a5.5 5.5 0 0 0-3-4.9"/>',
+    reports: '<path d="M4 20V4"/><path d="M4 20h16"/><rect x="7" y="12" width="3" height="5"/><rect x="12" y="8" width="3" height="9"/><rect x="17" y="10" width="3" height="7"/>',
+    admin: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',
+    more: '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>'
+  };
+  var curWs = null;
+  E.sidebar = function (modId) {
+    var nav = document.getElementById('navList');
+    if (!nav) return false;
+    var label = '';
+    for (var i = 0; i < MODS.length; i++) if (MODS[i][0] === modId) label = MODS[i][1];
+    if (!label) return false;
+    var screens = [].slice.call(nav.querySelectorAll('.nav-item')).map(function (el) {
+      return { key: el.getAttribute('data-key'), html: el.innerHTML };
+    });
+    var html = '<div class="e15-sb-head"><span>' + E.esc(label) + '</span><button title="القائمة">' + svg_('<path d="M4 7h16M4 12h16M4 17h16"/>') + '</button></div>'
+      + '<div class="e15-sb-ws" onclick="navigate(\'desktop\')"><span>جمهور</span>' + svg_('<path d="m6 9 6 6 6-6"/>') + '</div>'
+      + '<div class="nav-item e15-sb-home" onclick="navigate(\'desktop\')"><span class="nav-icon">' + svg_('<path d="m4 11 8-7 8 7"/><path d="M6 10v10h12V10"/>') + '</span><span>الصفحة الرئيسية</span></div>'
+      + '<div class="e15-sb-sep"></div>'
+      + MODS.map(function (m) {
+          var on = m[0] === modId;
+          return '<div class="nav-item e15-sb-mod' + (on ? ' active' : '') + '" onclick="exOpenModule_(\'' + m[0] + '\')">'
+            + '<span class="nav-icon">' + svg_(MICO[m[0]] || MICO.more) + '</span><span>' + E.esc(m[1]) + '</span>'
+            + (on ? '<span class="e15-sb-chev">' + svg_('<path d="m6 9 6 6 6-6"/>') + '</span>' : '') + '</div>';
+        }).join('');
+    if (screens.length) {
+      html += '<div class="e15-sb-sep"></div><div class="e15-sb-cap">شاشات الموديول</div>'
+        + screens.map(function (s) {
+            return '<div class="nav-item" data-key="' + s.key + '" onclick="navigate(\'' + s.key + '\')">' + s.html + '</div>';
+          }).join('');
+    }
+    nav.innerHTML = html;
+    return true;
+  };
+
   /* ---------------- hooks ---------------- */
   function hook(name, fn) {
     var orig = window[name];
@@ -487,10 +532,24 @@
       var r = origOpenModule.apply(this, arguments);
       try {
         if (id && WS[id]) {
+          curWs = id;
           document.body.classList.remove('ex-noside');
+          document.body.classList.add('e15-ws');
           E.workspace(id);
+          E.sidebar(id);
+        } else {
+          curWs = null;
+          document.body.classList.remove('e15-ws');
         }
       } catch (e) {}
+      return r;
+    };
+  }
+  var origSidebar = window.renderSidebar;
+  if (typeof origSidebar === 'function') {
+    window.renderSidebar = function () {
+      var r = origSidebar.apply(this, arguments);
+      try { if (curWs) E.sidebar(curWs); } catch (e) {}
       return r;
     };
   }
