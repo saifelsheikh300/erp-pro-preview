@@ -185,3 +185,9 @@
 .e15-sb-chev{margin-inline-start:auto; display:inline-flex; color:#8b9198;}
 .e15-sb-chev svg{width:14px; height:14px; stroke:currentColor; stroke-width:1.7; fill:none;}
 .nav-item.e15-sb-home .nav-icon svg, .nav-item.e15-sb-mod .nav-icon svg{width:16px; height:16px; stroke:#525252; stroke-width:1.6; fill:none; display:block;}
+
+/* screens nested under the open module (tree look) */
+.nav-item.e15-sb-sub{padding-inline-start:34px; font-size:12.5px; color:#4b5563; position:relative; margin-inline-start:6px;}
+.nav-item.e15-sb-sub:before{content:""; position:absolute; inset-inline-start:22px; top:0; bottom:0; width:1px; background:#eef0f2;}
+.nav-item.e15-sb-sub .nav-icon svg{width:14px; height:14px; stroke:#6b7280; stroke-width:1.6; fill:none; display:block;}
+.nav-item.e15-sb-sub:hover{background:#f7f8f9;}
