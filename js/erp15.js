@@ -23,6 +23,7 @@
     dots: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.3-4.3"/></svg>',
     download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 4v10m0 0 4-4m-4 4-4-4"/><path d="M4 18h16"/></svg>',
+    print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 17h12v4H6z"/></svg>',
     cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/><path d="M2 3h3l2.6 12h11L21 7H6"/></svg>',
     box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
     users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17 5.2a3 3 0 0 1 0 5.6M18 20a5.6 5.6 0 0 0-2-4.2"/></svg>',
@@ -186,6 +187,7 @@
 
   function lineChart(el, series) {
     if (!el) return;
+    if (!el.clientWidth) { requestAnimationFrame(function () { lineChart(el, series); }); return; }
     var w = el.clientWidth || 620, h = 215, padR = 54, padB = 26, padT = 14, padL = 8;
     var max = 0;
     series.forEach(function (s) { s.pts.forEach(function (p) { if (p > max) max = p; }); });
@@ -214,6 +216,7 @@
 
   function barChart(el, data) {
     if (!el) return;
+    if (!el.clientWidth) { requestAnimationFrame(function () { barChart(el, data); }); return; }
     var w = el.clientWidth || 380, h = 200, padB = 30, padT = 12, padR = 46, padL = 8;
     var max = Math.max.apply(null, data.map(function (d) { return d.v; }).concat([1]));
     var bw = Math.min(46, (w - padR - padL) / data.length * 0.42);
@@ -538,7 +541,8 @@
         + '<td class="ck"><input type="checkbox" class="e15-cb" ' + (L.sel[r.id] ? 'checked' : '') + ' onclick="event.stopPropagation();ERP15.sel(\'' + r.id + '\',this.checked)"></td>'
         + '<td>' + E.esc(r.customer) + '</td><td>' + E.esc(r.no) + '</td><td>' + E.esc(r.company) + '</td><td class="num">' + E.date(r.date) + '</td>'
         + '<td>' + E.chip(r.status) + '</td><td class="num">' + E.money(tot) + '</td>'
-        + '<td class="acts"><span class="rowico">' + I.heart + int_(r.likes || 0) + '</span>'
+        + '<td class="acts"><button class="rowico rowico--btn" title="طباعة" onclick="event.stopPropagation();ERP15.printDoc(\'invoice\',\'' + r.id + '\')">' + I.print + '</button>'
+        + '<span class="rowico">' + I.heart + int_(r.likes || 0) + '</span>'
         + '<span class="rowico">' + I.comment + int_(r.comments || 0) + '</span></td></tr>';
     });
     h += '</tbody></table>';
@@ -876,6 +880,33 @@
     var h = document.getElementById('mzPrint'); if (h) h.innerHTML = '';
   };
   E.printInvoice = function () { E.printDoc('invoice', (F && F.id) || null); };
+  E.printTable = function (title) {
+    var t = document.querySelector('#content table.e15-tbl') || document.querySelector('#content table');
+    if (!t) { alert('مفيش جدول في الصفحة دي'); return; }
+    var heads = [].map.call(t.querySelectorAll('thead th'), function (th) { return th.innerText.trim(); })
+      .filter(function (x) { return x !== ''; });
+    var rows = [].map.call(t.querySelectorAll('tbody tr'), function (tr) {
+      return [].map.call(tr.children, function (td) { return td.innerText.trim(); });
+    }).filter(function (r) { return r.join('').trim() !== ''; });
+    var host = document.getElementById('mzPrint');
+    if (!host) { host = document.createElement('div'); host.id = 'mzPrint'; document.body.appendChild(host); }
+    host.className = 'mz-print mz-print--land';
+    host.innerHTML = '<div class="mz-print__sheet">'
+      + '<header class="mz-print__head"><div class="co"><div class="co__logo">E</div>'
+      + '<div class="co__info"><b>Elsharkawy</b><span>تقرير مطبوع من Elsharkawy ERP Pro</span></div></div>'
+      + '<div class="doc"><h1>' + E.esc(title || 'تقرير') + '</h1>'
+      + '<div class="doc__row"><span>تاريخ الطباعة</span><b>' + dmy_(new Date().toISOString().slice(0, 10)) + '</b></div>'
+      + '<div class="doc__row"><span>عدد السطور</span><b>' + rows.length + '</b></div></div></header>'
+      + '<table class="mz-print__items mz-print__items--report"><thead><tr>'
+      + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>'
+      + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('')
+      + '</tbody></table>'
+      + '<footer class="mz-print__foot"><div class="notes"><b>' + E.esc(title || 'تقرير') + '</b></div>'
+      + '<div class="meta"><span>صفحة ١ من ١</span><span>Elsharkawy ERP Pro</span></div></footer>'
+      + '</div>';
+    document.body.classList.add('mz-printing');
+    setTimeout(function () { try { window.print(); } catch (e) {} document.body.classList.remove('mz-printing'); }, 60);
+  };
 
 
   /* ---------------- customers list ---------------- */
