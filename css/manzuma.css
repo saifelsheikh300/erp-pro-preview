@@ -511,3 +511,61 @@ body.mz .mz-chartcard .hd .sub{font-size:11.5px; color:#667085; display:block; m
 body.mz .mz-chart-empty{padding:56px 20px; text-align:center; font-size:12.5px; color:#667085;}
 body.mz .mz-money .mh .mz-eyebrow{line-height:1.6; margin-bottom:2px;}
 body.mz .mz-money .mh{padding-top:18px;}
+
+/* ===== print documents (A4) ===== */
+@page{size:A4; margin:10mm;}
+@page land{size:A4 landscape; margin:8mm;}
+.mz-print{display:none;}
+body.mz-printpreview .mz-print{display:block; position:fixed; inset:0; z-index:9999; overflow:auto;
+  background:#eef0f3; padding:24px; direction:rtl;}
+body.mz-printpreview .mz-print__sheet{width:210mm; min-height:297mm; margin:0 auto; background:#fff;
+  box-shadow:0 8px 30px rgba(15,23,42,.18); padding:10mm; box-sizing:border-box;}
+@media print{
+  html,body{background:#fff !important;}
+  body.mz-printing > *:not(#mzPrint){display:none !important;}
+  body.mz-printing #mzPrint{display:block !important;}
+  body.mz-printing #mzPrint .mz-print__sheet{width:auto; min-height:0; margin:0; padding:0; box-shadow:none;}
+  body.mz-printing .mz-side, body.mz-printing .mz-top, body.mz-printing .mz-alertbar{display:none !important;}
+}
+.mz-print__sheet{font-family:'IBM Plex Sans Arabic','PlexArabic',sans-serif; color:#172033; font-size:11px; line-height:1.7;}
+.mz-print__head{display:flex; justify-content:space-between; align-items:flex-start; gap:16px;
+  border-bottom:2px solid #172033; padding-bottom:10px; margin-bottom:14px;}
+.mz-print__head .co{display:flex; gap:10px; align-items:flex-start;}
+.mz-print__head .co__logo{width:44px; height:44px; border-radius:10px; background:#7c3aed; color:#fff;
+  display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:700;}
+.mz-print__head .co__info{display:flex; flex-direction:column; gap:1px;}
+.mz-print__head .co__info b{font-size:15px; font-weight:700;}
+.mz-print__head .co__info span{font-size:10.5px; color:#475467;}
+.mz-print__head .doc{text-align:left; min-width:170px;}
+.mz-print__head .doc h1{font-size:15px; font-weight:700; margin:0 0 6px;}
+.mz-print__head .doc__row{display:flex; justify-content:space-between; gap:12px; font-size:10.5px; color:#475467;}
+.mz-print__head .doc__row b{color:#172033; font-weight:600;}
+.mz-print__party{border:1px solid #e4e7ec; border-radius:8px; padding:8px 10px; margin-bottom:12px;}
+.mz-print__party h2{font-size:10.5px; font-weight:600; color:#475467; margin:0 0 4px;}
+.mz-print__party div{display:flex; flex-direction:column; gap:1px; font-size:10.5px; color:#475467;}
+.mz-print__party div b{font-size:12px; color:#172033;}
+.mz-print__items{width:100%; border-collapse:collapse; font-size:10.5px;}
+.mz-print__items th{background:#f7f8fa; border:1px solid #d8dde5; padding:6px 7px; font-weight:600; text-align:right;}
+.mz-print__items td{border:1px solid #e4e7ec; padding:6px 7px; text-align:right;}
+.mz-print__items td.r{text-align:right;}
+.mz-print__items td:not(.r){text-align:left;}
+.mz-print__items tbody tr:nth-child(even) td{background:#fbfbfc;}
+.mz-print-empty{text-align:center; color:#667085; padding:14px;}
+.mz-print__bottom{display:flex; justify-content:space-between; align-items:flex-start; gap:18px; margin-top:12px;}
+.mz-print__bottom .totals{min-width:250px; margin-right:auto;}
+.mz-print__bottom .tr{display:flex; justify-content:space-between; gap:16px; padding:3px 0; font-size:10.5px; color:#475467;}
+.mz-print__bottom .tr b{color:#172033; font-weight:600;}
+.mz-print__bottom .tr--due{border-top:1px solid #172033; margin-top:4px; padding-top:6px;}
+.mz-print__bottom .tr--due span{font-weight:700; color:#172033;}
+.mz-print__bottom .tr--due b{font-size:14px; font-weight:700;}
+.mz-qr{display:flex; flex-direction:column; align-items:center; gap:4px; font-size:9px; color:#667085; text-align:center;}
+.mz-qr__box{width:74px; height:74px; border:1px solid #e4e7ec; border-radius:6px; padding:4px;}
+.mz-qr__box svg{width:100%; height:100%;}
+.mz-print__words{margin-top:10px; padding:7px 10px; background:#f7f8fa; border:1px solid #e4e7ec;
+  border-radius:6px; font-size:10.5px; font-weight:600;}
+.mz-print__foot{display:flex; justify-content:space-between; gap:16px; margin-top:14px; padding-top:8px;
+  border-top:1px solid #e4e7ec; font-size:9.5px; color:#667085;}
+.mz-print__foot .notes{display:flex; flex-direction:column; gap:2px; max-width:70%;}
+.mz-print__foot .meta{display:flex; flex-direction:column; gap:2px; text-align:left;}
+/* dashboard: cap chart card height */
+body.mz .mz-chartcard .mz-chart{max-height:240px; overflow:hidden;}
