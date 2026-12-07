@@ -146,6 +146,16 @@
     + '.ex-crumb{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:12px;color:var(--ex-muted);}'
     + '.ex-crumb a{color:var(--accent,#4c8bf5);cursor:pointer;text-decoration:none;font-weight:700;}'
     + '.ex-desk-sec{margin:18px 0 8px;font-size:12px;font-weight:800;color:var(--ex-muted);letter-spacing:.3px;}';
+    + '#content .card{background:var(--ex-panel);border:1px solid var(--ex-border);border-radius:14px;box-shadow:none;}'
+    + '#content .card-heading{font-size:15px;font-weight:800;color:var(--ex-strong);letter-spacing:-.1px;margin-bottom:10px;padding:0 0 10px;border-bottom:1px solid var(--ex-border);}'
+    + '#content .table-wrap{border:1px solid var(--ex-border);border-radius:12px;background:transparent;overflow:hidden;}'
+    + '#content .table-wrap table{width:100%;border-collapse:collapse;font-size:13px;}'
+    + '#content .btn{border-radius:8px;font-family:inherit;font-size:13px;}'
+    + '#content .btn.secondary{background:var(--ex-btnBg);border:1px solid var(--ex-borderStrong);color:inherit;}'
+    + '#content .field label{font-size:11px;color:var(--ex-muted);}'
+    + '#content input[type=text],#content input[type=number],#content input[type=date],#content input[type=datetime-local],#content select,#content textarea{border-radius:8px;}'
+    + '#content .pill{border-radius:999px;font-size:11px;font-weight:700;padding:2px 9px;display:inline-block;}'
+    + '#content .empty-state{color:var(--ex-muted);}'
   var st = document.createElement('style');
   st.id = 'erpUiStyles';
   st.textContent = css;
@@ -301,6 +311,23 @@
     paintDesk_();
   };
 
+
+  // ---------- ٥) تزيين الشاشات القديمة بنفس شكل ERPNext (من غير لمس المنطق) ----------
+  function decorateContent_() {
+    var c = document.getElementById('content');
+    if (!c) return;
+    var tables = c.querySelectorAll('table:not(.ex-tbl)');
+    for (var i = 0; i < tables.length; i++) tables[i].classList.add('ex-tbl');
+    var pills = c.querySelectorAll('.pill');
+    for (var j = 0; j < pills.length; j++) {
+      var p = pills[j];
+      if (/success|ok|paid|delivered|confirmed|active/i.test(p.className)) p.classList.add('ex-pill', 'ok');
+      else if (/danger|warn|error|late|overdue|cancel/i.test(p.className)) p.classList.add('ex-pill', 'warn');
+      else p.classList.add('ex-pill', 'draft');
+    }
+  }
+  window.exDecorate_ = decorateContent_;
+
   var origNav = window.navigate;
   window.navigate = function (key) {
     if (key === 'desktop') {
@@ -314,7 +341,9 @@
       try { refreshHeaderMeta_(); } catch (e) {}
       return;
     }
-    return origNav.apply(this, arguments);
+    var r = origNav.apply(this, arguments);
+    try { setTimeout(decorateContent_, 350); } catch (e) {}
+    return r;
   };
   try { PAGE_META.desktop = ['سطح المكتب', 'اختار الموديول اللي عايز تشتغل عليه']; } catch (e) {}
 
@@ -386,7 +415,7 @@
     pending = true;
     requestAnimationFrame(function () {
       pending = false;
-      try { fixNode_(document.body); } catch (e) {}
+      try { fixNode_(document.body); } catch (e) {} try { decorateContent_(); } catch (e) {}
     });
   }
   try {
