@@ -572,6 +572,7 @@
   E.listInvoices = function () {
     var box = document.getElementById('content') || document.getElementById('app');
     if (!box) return;
+    if (!document.getElementById('content')) { if (window.navigate) { window.navigate('invoices'); return; } }
     box.innerHTML = '<div class="e15-page">'
       + head_({
         title: 'فاتورة مبيعات', badge: DEMO_TAG,
@@ -881,7 +882,7 @@
   };
   E.printInvoice = function () { E.printDoc('invoice', (F && F.id) || null); };
   E.printTable = function (title) {
-    var t = document.querySelector('#content table.e15-tbl') || document.querySelector('#content table');
+    var t = document.querySelector('#content table.e15-tbl') || document.querySelector('#app table.e15-tbl') || document.querySelector('table.e15-tbl') || document.querySelector('#content table');
     if (!t) { alert('مفيش جدول في الصفحة دي'); return; }
     var heads = [].map.call(t.querySelectorAll('thead th'), function (th) { return th.innerText.trim(); })
       .filter(function (x) { return x !== ''; });
