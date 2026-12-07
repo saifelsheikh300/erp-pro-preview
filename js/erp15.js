@@ -499,6 +499,9 @@
     var screens = [].slice.call(nav.querySelectorAll('.nav-item')).map(function (el) {
       return { key: el.getAttribute('data-key'), html: el.innerHTML };
     });
+    var subs = screens.map(function (s) {
+      return '<div class="nav-item e15-sb-sub" data-key="' + s.key + '" onclick="navigate(\'' + s.key + '\')">' + s.html + '</div>';
+    }).join('');
     var html = '<div class="e15-sb-head"><span>' + E.esc(label) + '</span><button title="القائمة">' + svg_('<path d="M4 7h16M4 12h16M4 17h16"/>') + '</button></div>'
       + '<div class="e15-sb-ws" onclick="navigate(\'desktop\')"><span>جمهور</span>' + svg_('<path d="m6 9 6 6 6-6"/>') + '</div>'
       + '<div class="nav-item e15-sb-home" onclick="navigate(\'desktop\')"><span class="nav-icon">' + svg_('<path d="m4 11 8-7 8 7"/><path d="M6 10v10h12V10"/>') + '</span><span>الصفحة الرئيسية</span></div>'
@@ -507,14 +510,9 @@
           var on = m[0] === modId;
           return '<div class="nav-item e15-sb-mod' + (on ? ' active' : '') + '" onclick="exOpenModule_(\'' + m[0] + '\')">'
             + '<span class="nav-icon">' + svg_(MICO[m[0]] || MICO.more) + '</span><span>' + E.esc(m[1]) + '</span>'
-            + (on ? '<span class="e15-sb-chev">' + svg_('<path d="m6 9 6 6 6-6"/>') + '</span>' : '') + '</div>';
+            + (on ? '<span class="e15-sb-chev">' + svg_('<path d="m6 9 6 6 6-6"/>') + '</span>' : '') + '</div>'
+            + (on ? subs : '');
         }).join('');
-    if (screens.length) {
-      html += '<div class="e15-sb-sep"></div><div class="e15-sb-cap">شاشات الموديول</div>'
-        + screens.map(function (s) {
-            return '<div class="nav-item" data-key="' + s.key + '" onclick="navigate(\'' + s.key + '\')">' + s.html + '</div>';
-          }).join('');
-    }
     nav.innerHTML = html;
     return true;
   };
