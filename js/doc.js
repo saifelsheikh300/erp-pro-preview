@@ -201,7 +201,7 @@
         + '<td class="num">' + (lim > 0 ? money_(lim) : 'بدون حد') + '</td>'
         + '<td>' + DOC.pill('customer', over ? 'over' : 'saved') + '</td></tr>';
     });
-    if (!items.length) h += '<tr><td colspan="9" style="height:44px;color:var(--ex-muted);font-size:12.5px;">مفيش بنود على العرض ده — الإضافة مقفولة لحد موافقة سيف.</td></tr>';
+    if (!items.length) h += '<tr class="erp-emptyrow"><td colspan="9" style="height:44px;color:var(--ex-muted);font-size:12.5px;">مفيش بنود على العرض ده — الإضافة مقفولة لحد موافقة سيف.</td></tr>';
     h += '</tbody><tfoot><tr><td colspan="3">الإجمالي · ' + rows.length + ' عميل</td>'
       + '<td class="num">' + money_(sumBal) + '</td><td colspan="3"></td></tr></tfoot></table>'
       + DOC.pager_(1, rows.length, rows.length);
@@ -403,6 +403,7 @@
     if (missing) q = {};
     var st = qField_(q, ['status']) || (missing ? 'draft' : '');
     var num = qField_(q, ['quotation_number', 'number', 'code', 'quotation_no']) || String(id).slice(0, 8);
+    if (missing) num = '—';
     var cust = qField_(q, ['customer_name', 'customer', 'customerName', 'party_name']);
     var total = Number(qField_(q, ['total', 'grand_total', 'amount']) || 0);
     setPageMeta_('عرض سعر', 'دورة حياة العرض والإجراءات المتاحة');
