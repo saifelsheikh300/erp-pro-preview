@@ -304,11 +304,18 @@
       rail_();
       var hl = document.querySelector('.header-left');
       if (hl) {
-        Array.prototype.forEach.call(hl.children, function (e) {
+        Array.prototype.forEach.call(hl.querySelectorAll('*'), function (e) {
           var tx = (e.textContent || '').trim();
-          if (/^20\d\d-\d\d/.test(tx) || /^ERP Pro/.test(tx)) e.classList.add('ex-hide');
+          if (e.children.length === 0 && (/^20\d\d-\d\d$/.test(tx) || tx === 'ERP Pro')) {
+            var p = e.parentElement;
+            if (p && p !== hl && p.textContent.trim().length < 20) p.classList.add('ex-hide');
+            else e.classList.add('ex-hide');
+          }
         });
       }
+      Array.prototype.forEach.call(document.querySelectorAll('.header button.icon-btn'), function (e) {
+        if (!(e.textContent || '').trim() && !e.querySelector('svg')) e.classList.add('ex-hide');
+      });
       var hr = document.querySelector('.header-right');
       if (hr) {
         var chip = hr.querySelector('.ex-user-chip');
