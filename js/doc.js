@@ -136,12 +136,14 @@
   DOC.route_ = function () {
     var h = (location.hash || '').replace(/^#/, '');
     if (h.indexOf('/customers') === 0) return { name: 'customers', id: h.split('/')[2] || null };
+    if (h.indexOf('/quotations') === 0) return { name: 'quotations', id: h.split('/')[2] || null };
     return null;
   };
   DOC.render_ = function () {
     var r = DOC.route_();
     if (!r) return;
     if (r.name === 'customers') { if (r.id) openCustomer_(r.id); else renderCustomers_(); }
+    if (r.name === 'quotations') { if (r.id) openQuotation_(r.id); else renderQuotations_(); }
   };
   window.DOC = DOC;
 
@@ -291,12 +293,118 @@
       }
       box.innerHTML = h;
     } catch (e) {
-      box.innerHTML = DOC.empty_('🔌', 'دالة كشف حساب العميل مش متاحة للقراءة من هنا — اللوحة هتتفعّل أول ما تتاح.');
+      box.innerHTML = DOC.empty_('🔌', 'كشف الحساب رجّع: ' + String((e && e.message) || e));
     }
   }
 
+
+  /* ---------- عروض الأسعار: ليستة ---------- */
+  var qt = { rows: [], loaded: false, status: '' };
+
+  async function loadQuotations_(force) {
+    if (qt.loaded && !force) return qt.rows;
+    var r = await rpc_('rpc_quotations_list', { p_quotation_type: null, p_status: null, p_search: null, p_page: 1, p_size: 200 });
+    if (r.error) throw r.error;
+    var d = r.data || {};
+    qt.rows = d.rows || (Array.isArray(d) ? d : []);
+    qt.loaded = true;
+    return qt.rows;
+  }
+  function qField_(o, keys) { for (var i = 0; i < keys.length; i++) { if (o[keys[i]] != null && o[keys[i]] !== '') return o[keys[i]]; } return ''; }
+  function qRows_() {
+    if (!qt.status) return qt.rows;
+    return qt.rows.filter(function (x) { return String(qField_(x, ['status'])) === qt.status; });
+  }
+  function qTable_() {
+    var rows = qRows_();
+    if (!rows.length) return DOC.empty_('🧾', qt.loaded ? 'مفيش عروض أسعار بالحالة دي' : 'جاري التحميل');
+    var h = '<table class="ex-tbl"><thead><tr><th>رقم العرض</th><th>العميل</th><th>التاريخ</th>'
+      + '<th class="num">الإجمالي</th><th>الحالة</th></tr></thead><tbody>';
+    var tot = 0;
+    rows.forEach(function (q) {
+      var id = qField_(q, ['id', 'quotation_id']);
+      var num = qField_(q, ['quotation_number', 'number', 'code', 'quotation_no']);
+      var cust = qField_(q, ['customer_name', 'customer', 'customerName', 'party_name']);
+      var date = qField_(q, ['quotation_date', 'date', 'created_at']);
+      var total = Number(qField_(q, ['total', 'grand_total', 'amount']) || 0);
+      tot += total;
+      h += '<tr style="cursor:pointer;" onclick="DOC.go_(\'/quotations/' + esc_(id) + '\')">'
+        + '<td><strong>' + esc_(num || String(id).slice(0, 8)) + '</strong></td>'
+        + '<td>' + esc_(cust || '—') + '</td>'
+        + '<td>' + esc_(date ? String(date).slice(0, 10) : '—') + '</td>'
+        + '<td class="num">' + money_(total) + '</td>'
+        + '<td>' + DOC.pill('quotation', qField_(q, ['status'])) + '</td></tr>';
+    });
+    h += '</tbody><tfoot><tr><td>الإجمالي · ' + rows.length + ' عرض</td><td></td><td></td>'
+      + '<td class="num">' + money_(tot) + '</td><td></td></tr></tfoot></table>';
+    return h;
+  }
+  function renderQuotations_() {
+    setPageMeta_('عروض الأسعار', 'دورة حياة العرض: مسودة ← مُرسل ← مقبول/مرفوض ← تحويل لأوردر');
+    var opts = ['', 'draft', 'sent', 'accepted', 'rejected', 'expired', 'converted', 'cancelled'].map(function (v) {
+      var lab = v ? (DOC.STATUS.quotation[v] || [v])[0] : 'كل الحالات';
+      return '<option value="' + v + '"' + (qt.status === v ? ' selected' : '') + '>' + lab + '</option>';
+    }).join('');
+    setContent_(DOC.head_({
+      title: '🧾 عروض الأسعار', sub: qt.loaded ? qRows_().length + ' عرض' : 'جاري التحميل',
+      actions: '<button class="ex-btn" onclick="DOC.qtReload_()">🔄 تحديث</button>'
+    })
+      + '<div class="ex-bar"><span class="ex-lbl">الحالة</span><select onchange="DOC.qtFilter_(this.value)">' + opts + '</select></div>'
+      + '<div id="docQtBox" class="doc-panel">' + qTable_() + '</div>');
+    if (!qt.loaded) {
+      loadQuotations_(true).then(function () {
+        var box = document.getElementById('docQtBox'); if (box) box.innerHTML = qTable_();
+        var sub = document.querySelector('#content .ex-sub'); if (sub) sub.textContent = qRows_().length + ' عرض';
+      }).catch(errToast_);
+    }
+  }
+  DOC.qtFilter_ = function (v) { qt.status = v || ''; var b = document.getElementById('docQtBox'); if (b) b.innerHTML = qTable_(); };
+  DOC.qtReload_ = function () { qt.loaded = false; renderQuotations_(); };
+
+  /* ---------- عروض الأسعار: فورم ---------- */
+  async function openQuotation_(id) {
+    try { if (!qt.loaded) await loadQuotations_(true); } catch (e) { errToast_(e); }
+    var q = qt.rows.filter(function (x) { return String(qField_(x, ['id', 'quotation_id'])) === String(id); })[0];
+    if (!q) { toast_('العرض مش موجود', 'error'); DOC.go_('/quotations'); return; }
+    var st = qField_(q, ['status']);
+    var num = qField_(q, ['quotation_number', 'number', 'code', 'quotation_no']) || String(id).slice(0, 8);
+    var cust = qField_(q, ['customer_name', 'customer', 'customerName', 'party_name']);
+    var total = Number(qField_(q, ['total', 'grand_total', 'amount']) || 0);
+    setPageMeta_('عرض سعر', 'دورة حياة العرض والإجراءات المتاحة');
+    setContent_(
+      DOC.docHead_({ docNo: 'عرض سعر · ' + num, status: DOC.pill('quotation', st), meta: cust, back: 'DOC.qtBack_()' })
+      + '<div class="doc-wrap"><div class="doc-main">'
+      + DOC.tabs_([{ id: 'docQtMain', label: 'بيانات العرض' }, { id: 'docQtItems', label: 'البنود' }, { id: 'docQtLife', label: 'دورة الحياة' }])
+      + DOC.panes_([
+        { id: 'docQtMain', html: '<div class="ex-grid">'
+          + '<div class="field"><label>العميل</label><input type="text" value="' + esc_(cust || '—') + '" disabled></div>'
+          + '<div class="field"><label>الحالة</label><input type="text" value="' + esc_((DOC.STATUS.quotation[st] || [st || '—'])[0]) + '" disabled></div>'
+          + '<div class="field"><label>التاريخ</label><input type="text" value="' + esc_(String(qField_(q, ['quotation_date', 'date', 'created_at']) || '—').slice(0, 10)) + '" disabled></div>'
+          + '<div class="field"><label>الإجمالي</label><input type="text" value="' + money_(total) + '" disabled></div>'
+          + '</div>' },
+        { id: 'docQtItems', html: '<div id="docQtItemsBox">' + DOC.empty_('📋', 'بنود العرض بتتحمّل من دالة العرض نفسها — مش ظاهرة هنا لسه.') + '</div>' },
+        { id: 'docQtLife', html: '<div class="doc-life">' + ['draft', 'sent', 'accepted', 'converted'].map(function (k, i) {
+            var cur = ['draft', 'sent', 'accepted', 'converted'].indexOf(st);
+            var on = cur >= 0 && i <= cur;
+            return '<div class="doc-life-step' + (on ? ' on' : '') + '">' + esc_((DOC.STATUS.quotation[k] || [k])[0]) + '</div>';
+          }).join('<div class="doc-life-sep">›</div>') + '</div>' }
+      ])
+      + DOC.foot_(DOC.actions_('quotation', st, { id: id }).concat([{ label: 'إلغاء', onclick: 'DOC.qtBack_()' }]))
+      + '</div>'
+      + DOC.side_('معلومات', DOC.kv_([
+          ['الحالة', (DOC.STATUS.quotation[st] || [st || '—'])[0]],
+          ['الإجمالي', money_(total)],
+          ['النوع', esc_(qField_(q, ['quotation_type', 'type']) || '—')]
+        ]) + '<div class="doc-side-h" style="margin-top:14px;">سجل النشاط</div>'
+          + DOC.empty_('🗒️', 'مفيش جدول نشاط/ملاحظات في القاعدة — مسجّل كبند مطلوب.'))
+      + '</div>'
+    );
+  }
+  DOC.qtBack_ = function () { DOC.go_('/quotations'); };
+
   /* ---------- ربط الشاشة القديمة بالقالب الجديد ---------- */
   window.renderCustomersPage = renderCustomers_;
+  window.renderQuotationsPage = renderQuotations_;
   window.cuOpenForm_ = function (id) { DOC.go_('/customers/' + id); };
   window.addEventListener('hashchange', function () { try { DOC.render_(); } catch (e) {} });
 
@@ -310,6 +418,10 @@
     + '.doc-side-h{font-size:12px;font-weight:700;color:var(--ex-muted);margin-bottom:8px;}'
     + '.doc-panel{background:var(--ex-panel);border:1px solid var(--ex-border);border-radius:12px;overflow:hidden;}'
     + '.doc-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:26px 10px;color:var(--ex-muted);font-size:13px;text-align:center;}'
-    + '.doc-empty-ico{font-size:26px;opacity:.85;}';
+    + '.doc-empty-ico{font-size:26px;opacity:.85;}'
+    + '.doc-life{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 0;}'
+    + '.doc-life-step{font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid var(--ex-border);color:var(--ex-muted);}'
+    + '.doc-life-step.on{border-color:var(--ex-primary);color:var(--ex-primary);background:var(--ex-primarySoft);font-weight:700;}'
+    + '.doc-life-sep{color:var(--ex-muted);font-size:12px;}';
   document.head.appendChild(st);
 })();
