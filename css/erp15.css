@@ -123,3 +123,16 @@
 .nav-item .e15-svgico svg{width:16px; height:16px;}
 .ex-mod-ico.e15-svgico svg{width:22px; height:22px;}
 .e15-ltr bdi{direction:rtl; unicode-bidi:isolate;}
+
+.e15-crumb{display:flex; align-items:center; gap:6px; padding:0 14px 8px; font-size:12px; color:var(--e15-muted);}
+.e15-crumb span:first-child{cursor:pointer;}
+.e15-crumb span:first-child:hover{color:var(--e15-text); text-decoration:underline;}
+.e15-bulk{display:flex; align-items:center; gap:8px; padding:8px 10px; background:#f5f8ff; border-bottom:1px solid var(--e15-border); font-size:12px;}
+.e15-sortmark{font-size:9px; margin-right:4px; color:var(--e15-muted);}
+.e15-tbl th.sorted{color:var(--e15-text); font-weight:600;}
+.e15-filters .fl-in input{border:0; outline:0; background:transparent; font:inherit; font-size:12px; width:100%; color:var(--e15-text);}
+.e15-filters .fl-ico{display:inline-flex;}
+.e15-filters .fl-ico svg{width:13px; height:13px;}
+.e15-field label .req{order:-1;}
+.e15-title .e15-demo-tag{margin-right:8px;}
+.e15-form .e15-grid{margin-bottom:2px;}
