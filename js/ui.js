@@ -199,6 +199,16 @@
     + '.ex-tile{border-radius:8px;padding:12px;}'
     + '.ex-ico,.ex-tile-ico,.ex-nav-ico,.ex-ttl-ico{filter:grayscale(1);opacity:.72;}'
     + '.erp-field input,.erp-field select{border-radius:6px;border:1px solid var(--ex-border);}'
+
+    // ===== Frappe navbar / type =====
+    + 'html body,html body *{font-family:"Inter",system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif !important;}'
+    + '.header{height:48px !important;background:#fff !important;border-bottom:1px solid var(--ex-border) !important;box-shadow:none !important;}'
+    + '.ex-user-chip{background:transparent !important;border:0 !important;padding:0 !important;}'
+    + '.header .avatar,.header .user-avatar,.header .ex-avatar,.header .ex-user-chip>span:first-child{background:oklch(0.913 0 0) !important;color:oklch(0.205 0 0) !important;box-shadow:none !important;}'
+    + '.header .badge,.header .notif-badge{background:oklch(0.595 0.208 26.283) !important;color:#fff !important;border:0 !important;}'
+    + '.header .header-right>*:not(.ex-user-chip),.ex-tile,.doc-empty-ico,.doc-empty{filter:grayscale(1);}'
+    + '#pageTitle,.ex-ttl,h1{font-size:20px !important;font-weight:600 !important;letter-spacing:0 !important;}'
+    + '#pageSubtitle,.ex-sub{font-size:12px !important;color:var(--ex-muted) !important;}'
   document.head.appendChild(st);
 
   // ---------- ٢) الموديولات: مصدر واحد لسطح المكتب والسايدبار ----------
