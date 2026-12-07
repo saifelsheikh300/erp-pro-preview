@@ -231,7 +231,10 @@
       '.ex-bar,.doc-panel,.erp-section,.doc-side{border-radius:8px !important;}',
       '.doc-empty-ico,.ex-tile,.ex-mod{filter:grayscale(1);}',
       '#pageTitle,.ex-ttl,h1{font-size:20px !important;font-weight:600 !important;letter-spacing:0 !important;}',
-      '#pageSubtitle,.ex-sub{font-size:12px !important;color:var(--ex-muted) !important;}'
+      '#pageSubtitle,.ex-sub{font-size:12px !important;color:var(--ex-muted) !important;}',
+      '.doc-main{max-width:900px;}',
+      '.erp-field input,.erp-field select{height:28px !important;font-size:13px !important;}',
+      '.doc-wrap{grid-template-columns:minmax(0,900px) 250px !important;}'
     ].join('');
     document.head.appendChild(s2);
   })();
