@@ -1207,6 +1207,18 @@
           try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'pos'); }); } catch (e) {}
           return E.pos();
         }
+        if (key === 'purchaserequests') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'purchaserequests'); }); } catch (e) {}
+          return E.purchaseRequests();
+        }
+        if (key === 'expenses') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'expenses'); }); } catch (e) {}
+          return E.expenses();
+        }
         if (key === 'purchaseorders') {
           document.body.classList.remove('ex-noside');
           if (curWs) E.sidebar(curWs);
@@ -1508,6 +1520,219 @@
     var t = document.createElement('div');
     t.className = 'e15-toast';
     t.textContent = 'إنشاء أمر شراء متاح في النسخة الحقيقية — المعاينة على وضع تجريبي.';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
+  };
+
+  /* ---------------- Purchase Requests / Approvals (ERPNext v15: طلب مواد) ---------------- */
+  var PR = { tab: 'pending', q: '' };
+  function prSeed_() {
+    if (S.purchaseRequests && S.purchaseRequests.length) return S.purchaseRequests;
+    var who = ['أحمد سامي', 'منى عبد الرحمن', 'خالد فؤاد', 'سارة إبراهيم', 'محمود علي'];
+    var dep = ['المخازن', 'المبيعات', 'الصيانة', 'الإدارة', 'الفرع الثاني'];
+    var rows = [
+      ['PR-2026-0011', 0, 0, '2026-03-02', 'high', 'pending', 24600, 5],
+      ['PR-2026-0012', 1, 1, '2026-03-04', 'normal', 'pending', 8200, 3],
+      ['PR-2026-0013', 2, 2, '2026-03-05', 'urgent', 'pending', 41500, 2],
+      ['PR-2026-0014', 3, 0, '2026-03-06', 'normal', 'approved', 12750, 4],
+      ['PR-2026-0015', 4, 3, '2026-03-08', 'low', 'approved', 3600, 1],
+      ['PR-2026-0016', 0, 2, '2026-03-09', 'high', 'rejected', 19800, 2],
+      ['PR-2026-0017', 2, 1, '2026-03-10', 'normal', 'ordered', 53400, 6]
+    ];
+    S.purchaseRequests = rows.map(function (r, i) {
+      return { id: 'pr' + (i + 1), no: r[0], who: who[r[1]], dep: dep[r[2]], date: r[3], pri: r[4], status: r[5], total: r[6], items: r[7] };
+    });
+    saveS_(S);
+    return S.purchaseRequests;
+  }
+  var PR_LBL = { pending: 'بانتظار الاعتماد', approved: 'معتمد', rejected: 'مرفوض', ordered: 'تحوّل لأمر شراء' };
+  var PR_PRI = { urgent: 'عاجل', high: 'مرتفع', normal: 'عادي', low: 'منخفض' };
+  function prRows_() {
+    var out = prSeed_().filter(function (r) {
+      if (PR.tab === 'pending' && r.status !== 'pending') return false;
+      if (PR.tab === 'decided' && r.status === 'pending') return false;
+      if (PR.q) {
+        var q = PR.q.toLowerCase();
+        if (String(r.no).toLowerCase().indexOf(q) < 0 && String(r.who).indexOf(PR.q) < 0 && String(r.dep).indexOf(PR.q) < 0) return false;
+      }
+      return true;
+    });
+    return out;
+  }
+  E.prSet = function (k, v) { PR[k] = v; E.purchaseRequests(); };
+  E.prAct = function (id, act) {
+    var r = prSeed_().filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    r.status = act === 'ok' ? 'approved' : (act === 'no' ? 'rejected' : 'ordered');
+    saveS_(S);
+    E.purchaseRequests();
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = act === 'ok' ? ('تم اعتماد ' + r.no + ' (وضع تجريبي).')
+      : act === 'no' ? ('تم رفض ' + r.no + ' (وضع تجريبي).')
+      : ('تم تحويل ' + r.no + ' إلى أمر شراء (وضع تجريبي).');
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
+  };
+  E.prExport = function () {
+    return E.exportSheet('purchase-requests', 'طلبات الشراء',
+      ['الرقم', 'مقدم الطلب', 'القسم', 'التاريخ', 'الأولوية', 'الحالة', 'عدد الأصناف', 'الإجمالي التقديري'],
+      [18, 22, 16, 14, 12, 20, 14, 18],
+      prRows_().map(function (r) {
+        return [r.no, r.who, r.dep, E.date(r.date), PR_PRI[r.pri], PR_LBL[r.status], r.items, Math.round(r.total * 100) / 100];
+      }));
+  };
+  E.purchaseRequests = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var all = prSeed_(), rows = prRows_();
+    var pend = all.filter(function (r) { return r.status === 'pending'; });
+    var urgent = pend.filter(function (r) { return r.pri === 'urgent' || r.pri === 'high'; });
+    box.innerHTML = '<div class="e15-page e15-pr">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'purchasing\')">المشتريات</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">طلبات الشراء والاعتماد ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.prExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-ib" onclick="ERP15.purchaseRequests()">' + I.refresh + '</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.prNew()">' + I.plus + 'طلب شراء جديد</button>'
+      + '</div></div>'
+      + '<div class="e15-pr-top">'
+      + '<div class="e15-pr-queue"><div class="h">قائمة الاعتماد</div>'
+      + '<div class="v">' + pend.length + ' طلب</div>'
+      + '<div class="s">' + urgent.length + ' منهم بأولوية عالية</div></div>'
+      + '<div class="e15-pr-kpi"><span>قيمة الطلبات المعلّقة</span><b>' + E.money(pend.reduce(function (s, r) { return s + r.total; }, 0)) + '</b></div>'
+      + '<div class="e15-pr-kpi"><span>معتمدة هذا الشهر</span><b>' + all.filter(function (r) { return r.status === 'approved'; }).length + '</b></div>'
+      + '</div>'
+      + '<div class="e15-pr-bar">'
+      + '<div class="e15-pr-seg">'
+      + '<button class="e15-pr-tab' + (PR.tab === 'pending' ? ' on' : '') + '" onclick="ERP15.prSet(\'tab\',\'pending\')">بانتظار الاعتماد</button>'
+      + '<button class="e15-pr-tab' + (PR.tab === 'decided' ? ' on' : '') + '" onclick="ERP15.prSet(\'tab\',\'decided\')">تم البت فيها</button>'
+      + '<button class="e15-pr-tab' + (PR.tab === 'all' ? ' on' : '') + '" onclick="ERP15.prSet(\'tab\',\'all\')">الكل</button>'
+      + '</div>'
+      + '<input class="e15-pill" placeholder="بحث بالرقم أو القسم" value="' + E.esc(PR.q) + '" oninput="ERP15.prSet(\'q\',this.value)">'
+      + '</div>'
+      + '<div class="e15-pr-list">'
+      + (rows.length ? rows.map(function (r) {
+          return '<div class="e15-pr-card">'
+            + '<div class="l"><div class="no">' + E.esc(r.no) + '<span class="pri ' + r.pri + '">' + PR_PRI[r.pri] + '</span></div>'
+            + '<div class="meta">' + E.esc(r.who) + ' · ' + E.esc(r.dep) + ' · ' + E.date(r.date) + ' · ' + r.items + ' صنف</div></div>'
+            + '<div class="m"><span class="st ' + r.status + '">' + PR_LBL[r.status] + '</span></div>'
+            + '<div class="amt">' + E.money(r.total) + '</div>'
+            + '<div class="acts">' + (r.status === 'pending'
+                ? '<button class="ok" onclick="ERP15.prAct(\'' + r.id + '\',\'ok\')">اعتماد</button>'
+                  + '<button class="no" onclick="ERP15.prAct(\'' + r.id + '\',\'no\')">رفض</button>'
+                : (r.status === 'approved' ? '<button class="po" onclick="ERP15.prAct(\'' + r.id + '\',\'po\')">تحويل لأمر شراء</button>' : ''))
+            + '</div></div>';
+        }).join('') : '<div class="e15-pr-empty">لا توجد طلبات في هذا التصنيف</div>')
+      + '</div></div>';
+    return true;
+  };
+  E.prNew = function () {
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'إنشاء طلب شراء متاح في النسخة الحقيقية — المعاينة على وضع تجريبي.';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
+  };
+
+  /* ---------------- Expenses (ERPNext v15: مصروف) ---------------- */
+  var EX = { cat: '', from: '2026-01-01', to: '2026-12-31' };
+  function exSeed_() {
+    if (S.expenses && S.expenses.length) return S.expenses;
+    var cats = ['إيجار', 'كهرباء ومياه', 'مواصلات', 'رواتب', 'صيانة', 'مستلزمات مكتبية'];
+    var rows = [
+      ['EXP-2026-0001', 'إيجار المعرض', 0, '2026-01-05', 35000, 'paid'],
+      ['EXP-2026-0002', 'فاتورة كهرباء يناير', 1, '2026-01-12', 4850, 'paid'],
+      ['EXP-2026-0003', 'وقود ومشاوير', 2, '2026-01-20', 1730, 'paid'],
+      ['EXP-2026-0004', 'رواتب يناير', 3, '2026-01-31', 92000, 'paid'],
+      ['EXP-2026-0005', 'صيانة مكيفات', 4, '2026-02-08', 6200, 'paid'],
+      ['EXP-2026-0006', 'أوراق وطباعة', 5, '2026-02-14', 2450, 'unpaid'],
+      ['EXP-2026-0007', 'إيجار المعرض', 0, '2026-02-05', 35000, 'paid'],
+      ['EXP-2026-0008', 'فاتورة كهرباء فبراير', 1, '2026-02-12', 5120, 'unpaid'],
+      ['EXP-2026-0009', 'صيانة أجهزة كاشير', 4, '2026-03-03', 3800, 'unpaid'],
+      ['EXP-2026-0010', 'مواصلات مندوبين', 2, '2026-03-09', 2140, 'paid']
+    ];
+    S.expenses = rows.map(function (r, i) {
+      return { id: 'ex' + (i + 1), no: r[0], desc: r[1], cat: cats[r[2]], date: r[3], amount: r[4], status: r[5] };
+    });
+    saveS_(S);
+    return S.expenses;
+  }
+  function exRows_() {
+    return exSeed_().filter(function (r) {
+      if (EX.cat && r.cat !== EX.cat) return false;
+      return r.date >= EX.from && r.date <= EX.to;
+    });
+  }
+  E.exSet = function (k, v) {
+    if (k === 'from' || k === 'to') {
+      var m = String(v).match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+      if (!m) return;
+      v = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+    }
+    EX[k] = v; E.expenses();
+  };
+  E.exExport = function () {
+    return E.exportSheet('expenses', 'المصروفات',
+      ['الرقم', 'البيان', 'التصنيف', 'التاريخ', 'المبلغ', 'الحالة'],
+      [18, 28, 18, 14, 16, 12],
+      exRows_().map(function (r) {
+        return [r.no, r.desc, r.cat, E.date(r.date), Math.round(r.amount * 100) / 100, r.status === 'paid' ? 'مدفوع' : 'غير مدفوع'];
+      }));
+  };
+  E.expenses = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var all = exSeed_(), rows = exRows_();
+    var byCat = {};
+    all.forEach(function (r) { byCat[r.cat] = (byCat[r.cat] || 0) + r.amount; });
+    var maxCat = Math.max.apply(null, Object.keys(byCat).map(function (k) { return byCat[k]; }).concat([1]));
+    var total = rows.reduce(function (s, r) { return s + r.amount; }, 0);
+    var unpaid = rows.filter(function (r) { return r.status !== 'paid'; }).reduce(function (s, r) { return s + r.amount; }, 0);
+    var catOpts = '<option value="">كل التصنيفات</option>' + Object.keys(byCat).map(function (c) {
+      return '<option' + (c === EX.cat ? ' selected' : '') + '>' + E.esc(c) + '</option>';
+    }).join('');
+    box.innerHTML = '<div class="e15-page e15-ex">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'purchasing\')">المشتريات</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">المصروفات ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.exExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-ib" onclick="ERP15.expenses()">' + I.refresh + '</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.exNew()">' + I.plus + 'مصروف جديد</button>'
+      + '</div></div>'
+      + '<div class="e15-ex-wrap">'
+      + '<div class="e15-ex-main">'
+      + '<div class="e15-ex-filters">'
+      + '<select class="e15-pill" onchange="ERP15.exSet(\'cat\',this.value)">' + catOpts + '</select>'
+      + '<input class="e15-pill" value="' + E.date(EX.from) + '" onchange="ERP15.exSet(\'from\',this.value)">'
+      + '<input class="e15-pill" value="' + E.date(EX.to) + '" onchange="ERP15.exSet(\'to\',this.value)">'
+      + '<div class="e15-ex-sum"><span>إجمالي الفترة</span><b>' + E.money(total) + '</b>'
+      + '<span class="u">غير مدفوع ' + E.money(unpaid) + '</span></div>'
+      + '</div>'
+      + '<div class="e15-so-tblwrap"><table class="e15-tbl e15-ex-tbl"><thead><tr>'
+      + '<th>الرقم</th><th>البيان</th><th>التصنيف</th><th>التاريخ</th><th class="num">المبلغ</th><th>الحالة</th>'
+      + '</tr></thead><tbody>'
+      + (rows.length ? rows.map(function (r) {
+          return '<tr><td class="e15-ex-no">' + E.esc(r.no) + '</td><td>' + E.esc(r.desc) + '</td>'
+            + '<td><span class="e15-ex-cat">' + E.esc(r.cat) + '</span></td>'
+            + '<td>' + E.date(r.date) + '</td><td class="num">' + E.money(r.amount) + '</td>'
+            + '<td><span class="e15-ex-st ' + r.status + '">' + (r.status === 'paid' ? 'مدفوع' : 'غير مدفوع') + '</span></td></tr>';
+        }).join('') : '<tr><td colspan="6" class="e15-cs-empty">لا توجد مصروفات في الفترة المحددة</td></tr>')
+      + '</tbody><tfoot><tr><td colspan="4">الإجمالي</td><td class="num">' + E.money(total) + '</td><td></td></tr></tfoot></table></div>'
+      + '</div>'
+      + '<div class="e15-ex-side"><div class="h">التوزيع حسب التصنيف</div>'
+      + Object.keys(byCat).map(function (c) {
+          return '<div class="row" onclick="ERP15.exSet(\'cat\',\'' + E.esc(c) + '\')">'
+            + '<div class="t"><span>' + E.esc(c) + '</span><b>' + E.money(byCat[c]) + '</b></div>'
+            + '<div class="b"><i style="width:' + Math.round(byCat[c] / maxCat * 100) + '%"></i></div></div>';
+        }).join('')
+      + '</div></div></div>';
+    return true;
+  };
+  E.exNew = function () {
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'تسجيل مصروف متاح في النسخة الحقيقية — المعاينة على وضع تجريبي.';
     document.body.appendChild(t);
     setTimeout(function () { t.remove(); }, 3400);
   };
