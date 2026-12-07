@@ -338,7 +338,7 @@
         if (ham_ && ham_.parentElement === document.querySelector('.header-left')) hr_.appendChild(ham_);
         Array.prototype.forEach.call(hr_.querySelectorAll('button.icon-btn'), function (e) {
           var tx = (e.textContent || '').trim();
-          if (tx === '\u2630') { e.innerHTML = svg_('menu'); }
+          if (tx === '\u2630') { e.classList.add('ex-hide'); }
         });
       }
       var hl = document.querySelector('.header-left');
