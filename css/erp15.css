@@ -613,3 +613,59 @@
 .e15-pc-card .sub{font-size:11.4px; color:var(--e15-soft);}
 .e15-pc-card button{margin-top:11px; width:100%; border:1px solid #dfe3e7; background:var(--e15-surface); border-radius:6px; padding:6px 10px; font-family:inherit; font-size:11.8px; color:var(--e15-ink-2); cursor:pointer;}
 .e15-pc-card button:hover{background:var(--e15-bg);}
+
+/* ---- journal ---- */
+.e15-jv-top{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:12px;}
+.e15-jv-top .c{background:var(--e15-surface); border:1px solid var(--e15-line); border-radius:var(--e15-radius); padding:10px 13px;}
+.e15-jv-top .c span{display:block; font-size:11.5px; color:var(--e15-soft); margin-bottom:4px;}
+.e15-jv-top .c b{font-size:15px; font-weight:600; color:var(--e15-ink);}
+.e15-jv-tbl th{background:var(--e15-head); font-size:11.5px; color:var(--e15-mute); font-weight:600; text-align:right; padding:9px 12px; border-bottom:1px solid var(--e15-line);}
+.e15-jv-tbl td{padding:9px 12px; border-bottom:1px solid var(--e15-line-2); font-size:12.6px; color:var(--e15-ink-2);}
+.e15-jv-tbl tbody tr{cursor:pointer;}
+.e15-jv-tbl tbody tr:hover{background:var(--e15-bg);}
+.e15-jv-no{font-weight:600; color:var(--e15-ink);}
+.e15-jv-st{font-size:11.5px; padding:2px 8px; border-radius:11px; background:var(--e15-line-2); color:#4a545e;}
+.e15-jv-st.posted{background:#e7f6ec; color:var(--e15-ok);}
+.e15-jv-st.draft{background:#fff5e5; color:var(--e15-warn);}
+.e15-jv-st.cancelled{background:#fdecec; color:var(--e15-bad);}
+/* ---- capital ---- */
+.e15-cap-sum{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:13px;}
+.e15-cap-sum .c{background:var(--e15-surface); border:1px solid var(--e15-line); border-radius:var(--e15-radius); padding:11px 14px;}
+.e15-cap-sum .c span{display:block; font-size:11.5px; color:var(--e15-soft); margin-bottom:4px;}
+.e15-cap-sum .c b{font-size:16px; font-weight:600; color:var(--e15-ink);}
+.e15-cap-list{display:flex; flex-direction:column; gap:8px;}
+.e15-cap-row{display:grid; grid-template-columns:40px 1fr 150px 150px 150px; align-items:center; gap:12px; background:var(--e15-surface); border:1px solid var(--e15-line); border-radius:var(--e15-radius-sm); padding:11px 14px;}
+.e15-cap-row .av{width:34px; height:34px; border-radius:50%; background:var(--e15-line-2); color:var(--e15-ink); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600;}
+.e15-cap-row .n{font-size:13px; font-weight:600; color:var(--e15-ink);}
+.e15-cap-row .s{font-size:11.6px; color:var(--e15-soft); margin-top:2px;}
+.e15-cap-row .m{text-align:left;}
+.e15-cap-row .m span{display:block; font-size:11px; color:var(--e15-soft); margin-bottom:2px;}
+.e15-cap-row .m b{font-size:12.6px; color:var(--e15-ink-2);}
+.e15-cap-row .m.net b{color:var(--e15-ink); font-weight:600;}
+/* ---- other revenue ---- */
+.e15-or-chips{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;}
+.e15-or-chips .chip{background:var(--e15-surface); border:1px solid var(--e15-line); border-radius:9px; padding:9px 13px; min-width:130px;}
+.e15-or-chips .chip span{display:block; font-size:11.4px; color:var(--e15-soft); margin-bottom:3px;}
+.e15-or-chips .chip b{font-size:13px; color:var(--e15-ink);}
+.e15-or-chips .chip.tot{background:var(--e15-accent); border-color:var(--e15-accent);}
+.e15-or-chips .chip.tot span{color:rgba(255,255,255,.72);}
+.e15-or-chips .chip.tot b{color:#fff;}
+.e15-or-tbl th{background:var(--e15-head); font-size:11.5px; color:var(--e15-mute); font-weight:600; text-align:right; padding:9px 13px; border-bottom:1px solid var(--e15-line);}
+.e15-or-tbl td{padding:9px 13px; border-bottom:1px solid var(--e15-line-2); font-size:12.6px; color:var(--e15-ink-2);}
+.e15-or-tbl tfoot td{padding:10px 13px; background:var(--e15-head); font-weight:600; border-top:1px solid var(--e15-line);}
+.e15-or-tag{font-size:11.4px; background:var(--e15-line-2); border-radius:6px; padding:2px 7px; color:#4a545e;}
+/* ---- loans ---- */
+.e15-loan-sum{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:13px;}
+.e15-loan-sum .c{background:var(--e15-surface); border:1px solid var(--e15-line); border-radius:var(--e15-radius); padding:11px 14px;}
+.e15-loan-sum .c span{display:block; font-size:11.5px; color:var(--e15-soft); margin-bottom:4px;}
+.e15-loan-sum .c b{font-size:16px; font-weight:600; color:var(--e15-ink);}
+.e15-loan-list{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+.e15-loan-card{background:var(--e15-surface); border:1px solid var(--e15-line); border-radius:var(--e15-radius); padding:13px 15px;}
+.e15-loan-card .h{display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:10px;}
+.e15-loan-card .n{font-size:13px; font-weight:600; color:var(--e15-ink);}
+.e15-loan-card .b{font-size:11.5px; color:var(--e15-soft);}
+.e15-loan-card .row{display:flex; align-items:center; justify-content:space-between; font-size:12.4px; color:var(--e15-ink-2); padding:4px 0;}
+.e15-loan-card .row b{font-size:12.4px; color:var(--e15-ink);}
+.e15-loan-card .bar{height:6px; background:var(--e15-line-2); border-radius:3px; overflow:hidden; margin:9px 0 7px;}
+.e15-loan-card .bar i{display:block; height:100%; background:var(--e15-accent);}
+.e15-loan-card .sub{font-size:11.4px; color:var(--e15-soft);}
