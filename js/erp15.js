@@ -2350,8 +2350,21 @@
   };
 
   /* ---------------- Opening balances (ERPNext v15: أرصدة أول المدة) ---------------- */
+  function obBalance_(rows) {
+    try {
+      var d = rows.reduce(function (s, r) { return s + (r.d || 0); }, 0);
+      var c = rows.reduce(function (s, r) { return s + (r.c || 0); }, 0);
+      var diff = d - c;
+      if (Math.abs(diff) > 0.5) {
+        var eq = rows.filter(function (r) { return r.id === 'e12'; })[0];
+        if (!eq) { eq = { id: 'e12', n: 'أرباح محتجزة', d: 0, c: 0 }; rows.push(eq); }
+        if (diff > 0) { eq.c = (eq.c || 0) + diff; eq.d = 0; }
+        else { eq.d = (eq.d || 0) - diff; eq.c = 0; }
+      }
+    } catch (e) {}
+  }
   function obSeed_() {
-    if (S.openingBal && S.openingBal.length) return S.openingBal;
+    if (S.openingBal && S.openingBal.length) { obBalance_(S.openingBal); return S.openingBal; }
     S.openingBal = [
       { id: 'a111', n: 'النقدية بالخزينة', d: 120000, c: 0 },
       { id: 'a112', n: 'البنك الأهلي — حساب جاري', d: 500000, c: 0 },
@@ -2359,8 +2372,10 @@
       { id: 'a114', n: 'المخزون', d: 300000, c: 0 },
       { id: 'a121', n: 'أثاث ومعدات', d: 260000, c: 0 },
       { id: 'l11', n: 'الموردون (الدائنون)', d: 0, c: 160000 },
-      { id: 'e11', n: 'رأس المال', d: 0, c: 900000 }
+      { id: 'e11', n: 'رأس المال', d: 0, c: 900000 },
+      { id: 'e12', n: 'أرباح محتجزة', d: 0, c: 500000 }
     ];
+    obBalance_(S.openingBal);
     saveS_(S);
     return S.openingBal;
   }
