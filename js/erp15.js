@@ -1006,6 +1006,145 @@
     return true;
   };
 
+  /* ---------------- Quotations (ERPNext v15: عروض الأسعار) ---------------- */
+  var QT = { q: '', status: 'الكل', page: 1, per: 12, sel: {} };
+  function qtSeed_() {
+    if (S.quotes && S.quotes.length) return S.quotes;
+    var custs = (S.customers || []).map(function (c) { return c.name; });
+    if (!custs.length) custs = ['شركة النيل للتجارة', 'Grant Plastics Ltd'];
+    var st = ['مسودة', 'مفتوح', 'أمر بيع', 'ملغي'];
+    S.quotes = [];
+    for (var i = 1; i <= 7; i++) {
+      S.quotes.push({
+        id: 'q' + i,
+        no: 'QTN-2026-' + ('000' + i).slice(-5),
+        customer: custs[i % custs.length],
+        date: '2026-06-' + ('0' + ((i * 4) % 27 + 1)).slice(-2),
+        valid: '2026-07-' + ('0' + ((i * 3) % 27 + 1)).slice(-2),
+        status: st[i % st.length],
+        total: [45000, 12500, 98000, 3200, 64000, 15600, 8700][i - 1],
+        conv: [0, 0, 100, 0, 0, 0, 0][i - 1]
+      });
+    }
+    saveS_(S);
+    return S.quotes;
+  }
+  var QT_CHIP = { 'مسودة': ['#eef0f2', '#4b5563'], 'مفتوح': ['#e8f0fe', '#2563a8'], 'أمر بيع': ['#e7f6ec', '#1f7a3f'], 'ملغي': ['#fdecec', '#b3261e'] };
+  function qtChip_(s) {
+    var c = QT_CHIP[s] || ['#eef0f2', '#4b5563'];
+    return '<span class="e15-so-chip" style="background:' + c[0] + ';color:' + c[1] + '">' + E.esc(s) + '</span>';
+  }
+  function daysLeft_(d) {
+    var x = new Date(d + 'T00:00:00'), n = new Date('2026-06-15T00:00:00');
+    return Math.round((x - n) / 86400000);
+  }
+  function qtRows_() {
+    var rows = qtSeed_().slice();
+    if (QT.q) {
+      var q = QT.q.toLowerCase();
+      rows = rows.filter(function (r) { return (r.no + ' ' + r.customer).toLowerCase().indexOf(q) >= 0; });
+    }
+    if (QT.status !== 'الكل') rows = rows.filter(function (r) { return r.status === QT.status; });
+    return rows;
+  }
+  E.qtSet = function (k, v) { QT[k] = v; QT.page = 1; E.quotations(); };
+  E.qtSel = function (id) { QT.sel[id] = !QT.sel[id]; E.quotations(); };
+  E.qtSelAll = function (on) { qtRows_().forEach(function (r) { QT.sel[r.id] = !!on; }); E.quotations(); };
+  E.qtBulk = function (what) {
+    var ids = Object.keys(QT.sel).filter(function (k) { return QT.sel[k]; });
+    if (!ids.length) return;
+    if (what === 'delete') S.quotes = qtSeed_().filter(function (r) { return ids.indexOf(r.id) < 0; });
+    if (what === 'cancel') qtSeed_().forEach(function (r) { if (ids.indexOf(r.id) >= 0) r.status = 'ملغي'; });
+    QT.sel = {}; saveS_(S); E.quotations();
+  };
+  E.qtExport = function () {
+    var rows = qtRows_();
+    return E.exportSheet('quotations', 'عروض الأسعار',
+      ['الرقم', 'العميل', 'التاريخ', 'صالح حتى', 'الحالة', 'المبلغ', 'نسبة التحويل'],
+      [18, 30, 14, 14, 14, 16, 14],
+      rows.map(function (r) {
+        return [r.no, r.customer, E.date(r.date), E.date(r.valid), r.status,
+                Math.round(r.total * 100) / 100, r.conv / 100];
+      }));
+  };
+  E.qtConvert = function (id) {
+    var r = qtSeed_().filter(function (x) { return x.id === id; })[0];
+    if (!r || r.status === 'أمر بيع') return;
+    r.status = 'أمر بيع'; r.conv = 100; saveS_(S);
+    E.quotations();
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'تم تحويل ' + r.no + ' إلى أمر بيع (وضع تجريبي).';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3600);
+  };
+  E.quotations = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var all = qtSeed_(), rows = qtRows_();
+    var pages = Math.max(1, Math.ceil(rows.length / QT.per));
+    var page = Math.min(QT.page, pages);
+    var view = rows.slice((page - 1) * QT.per, page * QT.per);
+    var selCount = Object.keys(QT.sel).filter(function (k) { return QT.sel[k]; }).length;
+    var open = all.filter(function (r) { return r.status === 'مفتوح'; });
+    var soon = open.filter(function (r) { var d = daysLeft_(r.valid); return d >= 0 && d <= 10; });
+    var conv = all.filter(function (r) { return r.status === 'أمر بيع'; }).length;
+    box.innerHTML = '<div class="e15-page e15-qt">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'sales\')">المبيعات</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">عروض الأسعار ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.qtExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-btn">عرض منسدل ' + I.chevron + '</button>'
+      + '<button class="e15-ib" onclick="ERP15.quotations()">' + I.refresh + '</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.qtToast()">' + I.plus + 'إضافة عرض سعر</button>'
+      + '</div></div>'
+      + '<div class="e15-qt-strip">'
+      + '<span class="e15-qt-pill">' + all.length + ' عرض</span>'
+      + '<span class="e15-qt-pill warn">' + soon.length + ' قرب ينتهي</span>'
+      + '<span class="e15-qt-pill ok">' + conv + ' اتحوّل لأمر بيع</span>'
+      + '<span class="e15-qt-hint">العروض المفتوحة الصالحة خلال ١٠ أيام</span>'
+      + '</div>'
+      + '<div class="e15-so-bar">'
+      + '<div class="chips">' + ['الكل', 'مسودة', 'مفتوح', 'أمر بيع', 'ملغي'].map(function (s) {
+          return '<span class="e15-so-tab' + (QT.status === s ? ' on' : '') + '" onclick="ERP15.qtSet(\'status\',\'' + s + '\')">' + s + '</span>';
+        }).join('') + '</div>'
+      + '<div class="right"><input class="e15-pos-in" placeholder="بحث برقم العرض أو العميل" value="' + E.esc(QT.q) + '" oninput="ERP15.qtSet(\'q\',this.value)"></div>'
+      + '</div>'
+      + (selCount ? '<div class="e15-bulk"><span>' + selCount + ' محدد</span>'
+          + '<button class="e15-btn" onclick="ERP15.qtBulk(\'cancel\')">إلغاء</button>'
+          + '<button class="e15-btn danger" onclick="ERP15.qtBulk(\'delete\')">حذف</button></div>' : '')
+      + '<div class="e15-so-tblwrap"><table class="e15-tbl e15-so-tbl"><thead><tr>'
+      + '<th class="ck"><input type="checkbox" class="e15-cb" onclick="ERP15.qtSelAll(this.checked)"></th>'
+      + '<th>الرقم</th><th>العميل</th><th>التاريخ</th><th>صالح حتى</th><th>الحالة</th>'
+      + '<th class="num">المبلغ</th><th class="num">التحويل</th><th class="acts"></th>'
+      + '</tr></thead><tbody>'
+      + view.map(function (r) {
+          var dl = daysLeft_(r.valid);
+          var validTxt = E.date(r.valid) + (r.status === 'مفتوح' ? '<span class="e15-qt-days' + (dl <= 10 ? ' warn' : '') + '">' + (dl >= 0 ? 'باقي ' + dl + ' يوم' : 'منتهي') + '</span>' : '');
+          return '<tr>'
+            + '<td class="ck"><input type="checkbox" class="e15-cb"' + (QT.sel[r.id] ? ' checked' : '') + ' onclick="event.stopPropagation();ERP15.qtSel(\'' + r.id + '\')"></td>'
+            + '<td><a class="lnk">' + E.esc(r.no) + '</a></td><td>' + E.esc(r.customer) + '</td>'
+            + '<td>' + E.date(r.date) + '</td><td>' + validTxt + '</td><td>' + qtChip_(r.status) + '</td>'
+            + '<td class="num">' + E.money(r.total) + '</td>'
+            + '<td class="num"><div class="e15-prog"><i style="width:' + r.conv + '%"></i></div><span class="pc">' + r.conv + '%</span></td>'
+            + '<td class="acts">' + (r.status === 'أمر بيع' ? '' : '<span class="rowico" title="تحويل لأمر بيع" onclick="ERP15.qtConvert(\'' + r.id + '\')">' + I.doc + '</span>') + '</td>'
+            + '</tr>';
+        }).join('')
+      + '</tbody></table></div>'
+      + '<div class="e15-so-foot"><span>' + rows.length + ' من ' + all.length + ' عرض</span>'
+      + '<span class="pager"><button ' + (page <= 1 ? 'disabled' : '') + ' onclick="ERP15.qtSet(\'page\',' + (page - 1) + ')">›</button>'
+      + '<b>' + page + '</b><button ' + (page >= pages ? 'disabled' : '') + ' onclick="ERP15.qtSet(\'page\',' + (page + 1) + ')">‹</button></span></div>'
+      + '</div>';
+    return true;
+  };
+  E.qtToast = function () {
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'إنشاء عرض سعر جديد جاهز في النسخة الحقيقية — المعاينة على وضع تجريبي.';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3600);
+  };
+
   /* ---------------- hooks ---------------- */
   function hook(name, fn) {
     var orig = window[name];
@@ -1045,6 +1184,12 @@
   if (typeof origNavFn === 'function') {
     window.navigate = function (key) {
       try {
+        if (key === 'quotations') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'quotations'); }); } catch (e) {}
+          return E.quotations();
+        }
         if (key === 'orders') {
           document.body.classList.remove('ex-noside');
           if (curWs) E.sidebar(curWs);
