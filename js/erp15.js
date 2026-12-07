@@ -1204,7 +1204,7 @@
           try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'pos'); }); } catch (e) {}
           return E.pos();
         }
-        if (key === 'pricelists') {
+        if (key === 'pricelists' || key === 'priceLists' || key === 'pricelist') {
           document.body.classList.remove('ex-noside');
           if (curWs) E.sidebar(curWs);
           try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'pricelists'); }); } catch (e) {}
@@ -1460,7 +1460,18 @@
       polishTimer = null;
       try { icons_(); } catch (e) {}
       try { stars_(); } catch (e) {}
+      try { labels_(); } catch (e) {}
     }, 120);
+  }
+  function labels_() {
+    try {
+      var FIX = { 'قوايم الأسعار': 'قوائم الأسعار', 'الاوردرات': 'الأوردرات' };
+      document.querySelectorAll('#navList .nav-item span').forEach(function (s) {
+        if (s.querySelector('svg')) return;
+        var t = s.textContent.trim();
+        if (FIX[t]) s.textContent = FIX[t];
+      });
+    } catch (e) {}
   }
   document.addEventListener('DOMContentLoaded', polish_);
   window.addEventListener('load', polish_);
