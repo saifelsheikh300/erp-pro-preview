@@ -78,7 +78,6 @@
   function tableHtml_() {
     if (!cu.loaded) return '<div class="list-item">جاري التحميل...</div>';
     var rows = filtered_();
-    if (!rows.length) return '<div class="list-item" style="opacity:.7;">مفيش عملاء مطابقين.</div>';
     var pages = Math.max(1, Math.ceil(rows.length / cu.size));
     if (cu.page > pages) cu.page = pages;
     var start = (cu.page - 1) * cu.size;
@@ -94,6 +93,11 @@
       th_('فواتير', 'invoicesCount', cu.sort, 'cuSort_') +
       th_('إجمالي المشتريات', 'totalPurchases', cu.sort, 'cuSort_') +
       '<th>إجراءات</th></tr></thead><tbody>';
+    if (!pageRows.length) {
+      h += '<tr><td colspan="8" style="text-align:center;opacity:.65;padding:20px;">' +
+        (cu.q ? ('مفيش عميل مطابق لـ«' + esc_(cu.q) + '»') : 'لسه مفيش عملاء مسجلين — اضغط «عميل جديد»') +
+        '</td></tr>';
+    }
     pageRows.forEach(function (c) {
       var bal = Number(c.balance) || 0;
       var lim = Number(c.creditLimit) || 0;
@@ -112,11 +116,16 @@
           '<button class="btn secondary" style="padding:4px 8px;font-size:12px;" onclick="cuDeleteCustomer_(\'' + esc_(c.id) + '\',\'' + esc_(c.name || '') + '\')">حذف</button>' +
         '</td></tr>';
     });
-    h += '</tbody><tfoot><tr>' +
-      '<td colspan="4" style="font-weight:700;">الإجمالي (' + rows.length + ' عميل)</td>' +
-      '<td class="num" style="font-weight:700;">' + num_(sumBal) + '</td><td></td>' +
-      '<td class="num" style="font-weight:700;">' + num_(sumSales) + '</td><td></td>' +
-      '</tr></tfoot></table></div>';
+    h += '</tbody>';
+    if (rows.length) {
+      h += '<tfoot><tr>' +
+        '<td colspan="4" style="font-weight:700;">الإجمالي (' + rows.length + ' عميل)</td>' +
+        '<td class="num" style="font-weight:700;">' + num_(sumBal) + '</td><td></td>' +
+        '<td class="num" style="font-weight:700;">' + num_(sumSales) + '</td><td></td>' +
+        '</tr></tfoot>';
+    }
+    h += '</table></div>';
+    if (!rows.length) return h;
     return h + pagerHtml_(cu.page, pages, rows.length, 'cuPage_', 'cuSize_', cu.size);
   }
 
@@ -383,6 +392,9 @@
         for (var j = 0; j < g.items.length; j++) { if (g.items[j].key === 'invoices') { at = j; break; } }
         var item = { key: 'customers', label: 'العملاء', icon: '👥', module: 'Sales' };
         if (at >= 0) g.items.splice(at, 0, item); else g.items.push(item);
+        g.items.forEach(function (it) {
+          if (it && it.key === 'orders' && it.label === 'الأوردرات والعملاء') it.label = 'الأوردرات';
+        });
         try { PAGE_META.customers = ['العملاء', 'قايمة العملاء وأرصدتهم وحدود الائتمان وقوايم أسعارهم']; } catch (e0) {}
         if (typeof renderSidebar === 'function') renderSidebar();
         return;
@@ -405,5 +417,4 @@
   document.addEventListener('DOMContentLoaded', function () { setTimeout(injectNav_, 700); });
   setTimeout(injectNav_, 1500);
 })();
-
 

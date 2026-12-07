@@ -670,20 +670,23 @@ async function submitVoidDoc_() {
   }
 
   function listsBoxHtml_() {
-    if (!pl.lists.length) return '<div class="list-item">مفيش قوايم أسعار لسه. اضغط "قايمة جديدة".</div>';
     var q = (pl.lq || '').trim().toLowerCase();
     var rows = pl.lists.filter(function (l) {
       if (!q) return true;
       return String(l.name || '').toLowerCase().indexOf(q) > -1 || String(l.code || '').toLowerCase().indexOf(q) > -1;
     });
     rows = sortRows_(rows, pl.lsort.key, pl.lsort.dir);
-    if (!rows.length) return '<div class="list-item" style="opacity:.7;">مفيش قايمة مطابقة للفلتر.</div>';
     var h = '<div class="table-wrap"><table><thead><tr>' +
       th_('القايمة', 'name', pl.lsort, 'plListSort_') +
       th_('الكود', 'code', pl.lsort, 'plListSort_') +
       th_('الأصناف', 'itemsCount', pl.lsort, 'plListSort_') +
       th_('العملاء', 'customersCount', pl.lsort, 'plListSort_') +
       '<th>الحالة</th><th>إجراءات</th></tr></thead><tbody>';
+    if (!rows.length) {
+      h += '<tr><td colspan="6" style="text-align:center;opacity:.65;padding:20px;">' +
+        (pl.lists.length ? 'مفيش قايمة مطابقة للفلتر' : 'لسه مفيش قوايم أسعار — اضغط «قايمة جديدة»') +
+        '</td></tr>';
+    }
     rows.forEach(function (l) {
       var sel = (pl.listId === l.id);
       h += '<tr' + (sel ? ' style="background:rgba(34,197,94,.10);"' : '') + '>' +
@@ -702,21 +705,28 @@ async function submitVoidDoc_() {
   }
 
   function itemsBoxHtml_() {
-    if (!pl.listId) return '<div class="list-item" style="opacity:.7;">اختار قايمة من الجدول فوق عشان تعدّل أسعار أصنافها.</div>';
-    if (!pl.items.length) return '<div class="list-item" style="opacity:.7;">مفيش أصناف مطابقة.</div>';
-    var rows = sortRows_(pl.items, pl.sort.key, pl.sort.dir);
-    var pages = Math.max(1, Math.ceil(rows.length / pl.size));
-    if (pl.page > pages) pl.page = pages;
-    var start = (pl.page - 1) * pl.size;
-    var pageRows = rows.slice(start, start + pl.size);
-    var h = '<div class="table-wrap"><table><thead><tr>' +
+    var head = '<div class="table-wrap"><table><thead><tr>' +
       th_('الصنف', 'productName', pl.sort, 'plSort_') +
       th_('الكود', 'variantCode', pl.sort, 'plSort_') +
       th_('الوحدة', 'uom', pl.sort, 'plSort_') +
       th_('سعر الصنف', 'itemPrice', pl.sort, 'plSort_') +
       '<th>سعر القايمة</th>' +
       th_('السعر الفعلي', 'effectivePrice', pl.sort, 'plSort_') +
-      '</tr></thead><tbody>';
+      '<th>المصدر</th></tr></thead><tbody>';
+    if (!pl.listId) {
+      return head + '<tr><td colspan="7" style="text-align:center;opacity:.65;padding:20px;">اختار قايمة من الجدول فوق عشان تعدّل أسعار أصنافها</td></tr></tbody></table></div>';
+    }
+    var rows = sortRows_(pl.items, pl.sort.key, pl.sort.dir);
+    var pages = Math.max(1, Math.ceil(rows.length / pl.size));
+    if (pl.page > pages) pl.page = pages;
+    var start = (pl.page - 1) * pl.size;
+    var pageRows = rows.slice(start, start + pl.size);
+    var h = head;
+    if (!pageRows.length) {
+      h += '<tr><td colspan="7" style="text-align:center;opacity:.65;padding:20px;">' +
+        (pl.search ? ('مفيش صنف مطابق لـ«' + esc_(pl.search) + '»') : 'مفيش أصناف في القايمة دي') +
+        '</td></tr>';
+    }
     pageRows.forEach(function (it) {
       var code = it.variantCode;
       var has = Object.prototype.hasOwnProperty.call(pl.edits, code);
@@ -726,15 +736,19 @@ async function submitVoidDoc_() {
         '<td style="font-size:12px;opacity:.75;">' + esc_(code) + '</td>' +
         '<td style="font-size:12px;">' + esc_(it.uom || '') + '</td>' +
         '<td class="num">' + num_(it.itemPrice) + '</td>' +
-        '<td><input type="number" step="any" min="0" data-pl-code="' + esc_(code) + '"' + (has ? ' data-dirty="1"' : '') +
-          ' value="' + esc_(val) + '" placeholder="' + num_(it.itemPrice) + '" style="width:120px;padding:5px;" oninput="plEdit_(this)"></td>' +
-        '<td><b>' + num_(it.effectivePrice) + '</b> <span style="font-size:11px;opacity:.7;">' + (it.effectiveSource === 'list' ? 'قايمة' : 'سعر الصنف') + '</span></td>' +
+        '<td><span data-code="' + esc_(code) + '" title="اضغط لتعديل السعر" ' +
+          'style="cursor:pointer;display:inline-block;min-width:58px;padding:3px 8px;border-bottom:1px dashed rgba(148,163,184,.6);' +
+          (has ? 'color:#22c55e;font-weight:700;' : '') + '" onclick="plEditCell_(this)">' +
+          (val === '' ? '<span style="opacity:.45;">—</span>' : esc_(val)) + '</span></td>' +
+        '<td><b>' + num_(it.effectivePrice) + '</b></td>' +
+        '<td style="font-size:11px;opacity:.7;">' + (it.effectiveSource === 'list' ? 'قايمة' : 'سعر الصنف') + '</td>' +
         '</tr>';
     });
     h += '</tbody></table></div>';
     if (pl.total > pl.items.length) {
       h += '<div class="hint" style="margin-top:6px;">بيتم عرض وترتيب ' + pl.items.length + ' صنف من ' + pl.total + ' — ضيّق البحث لو مش لاقي الصنف.</div>';
     }
+    if (!rows.length) return h;
     return h + pagerHtml_(pl.page, pages, rows.length, 'plPage_', 'plSize_', pl.size);
   }
 
@@ -811,6 +825,28 @@ async function submitVoidDoc_() {
     refreshLists_();
   };
   window.plListFilter_ = function (v) { pl.lq = v || ''; refreshLists_(); };
+  window.plEditCell_ = function (el) {
+    var code = el.getAttribute('data-code');
+    var cur = Object.prototype.hasOwnProperty.call(pl.edits, code) ? pl.edits[code] : el.textContent.trim();
+    if (cur === '\u2014') cur = '';
+    var inp = document.createElement('input');
+    inp.type = 'number';
+    inp.step = 'any';
+    inp.min = '0';
+    inp.value = cur;
+    inp.setAttribute('data-pl-code', code);
+    inp.style.cssText = 'width:100px;padding:4px;';
+    inp.oninput = function () {
+      pl.edits[code] = inp.value;
+      var d = document.getElementById('plDirty');
+      if (d) d.textContent = 'فيه ' + dirtyCount_() + ' تعديل لسه متحفظش';
+    };
+    inp.onblur = function () { refreshItems_(); };
+    inp.onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); inp.blur(); } };
+    el.replaceWith(inp);
+    inp.focus();
+    inp.select();
+  };
   window.plEdit_ = function (inp) {
     pl.edits[inp.getAttribute('data-pl-code')] = inp.value;
     inp.setAttribute('data-dirty', '1');
@@ -1128,5 +1164,4 @@ async function submitVoidDoc_() {
     };
   }
 })();
-
 
