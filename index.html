@@ -36,7 +36,7 @@
       <div class="login-logo" id="loginLogo"><img src="assets/favicon.svg" alt="logo"></div>
       <h1 id="loginBrandName">ERP Pro</h1>
       <p>سجّل دخولك للمتابعة</p>
-      <input type="text" id="loginUsername" placeholder="اليوزرنيم أو الإيميل" autocomplete="username">
+      <input type="text" id="loginUsername" placeholder="اليوزرنيم" autocomplete="username">
       <input type="password" id="loginPassword" placeholder="كلمة المرور" autocomplete="current-password">
       <button class="btn-primary-full" id="loginBtn" onclick="handleLogin()">دخول</button>
       <div class="login-error" id="loginError"></div>
@@ -92,8 +92,11 @@
   <script src="js/api.js?v=92"></script>
   <script src="js/app.js?v=102"></script>
   <script src="js/screens.js?v=7"></script>
-  <script src="js/customers.js?v=5"></script>
   <script src="js/opening.js?v=5"></script>
+  <script src="js/journal.js?v=1"></script>
+  <script src="js/customers.js?v=6"></script>
+  <script src="js/suppliers.js?v=1"></script>
+  <script src="js/ui.js?v=1"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
