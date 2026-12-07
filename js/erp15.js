@@ -428,13 +428,22 @@
         ['إجمالي المدفوعات', function () { return 47000; }],
         ['إجمالي القيود اليومية', function () { return 349150; }]
       ],
-      shortcuts: [['invoices', 'فاتورة مبيعات'], ['journal', 'قيد يومية'], ['journalreport', 'دفتر اليومية'],
-                  ['trialbalance', 'ميزان المراجعة'], ['accounts', 'شجرة الحسابات'], ['balancesheet', 'الميزانية العمومية']],
+      shortcuts: [['invoices', 'فاتورة مبيعات', 'receipt'], ['journal', 'قيد يومية', 'journal'], ['journalreport', 'دفتر اليومية', 'book'],
+                  ['trialbalance', 'ميزان المراجعة', 'scale'], ['accounts', 'شجرة الحسابات', 'tree'], ['balancesheet', 'الميزانية العمومية', 'balance']],
       sections: [
         ['المحاسبة', [['accounts', 'شجرة الحسابات'], ['journal', 'قيد يومية'], ['periods', 'الفترات المحاسبية'], ['currencies', 'العملات']]],
         ['التقارير', [['trialbalance', 'ميزان المراجعة'], ['balancesheet', 'الميزانية العمومية'], ['incomestatement', 'قائمة الدخل'], ['aging', 'تقرير الأعمار']]]
       ]
     }
+  };
+  var SCI = {
+    receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+    book: '<path d="M4 5h8a2 2 0 0 1 2 2v13H6a2 2 0 0 1-2-2z"/><path d="M20 5h-6a2 2 0 0 0-2 2v13h6a2 2 0 0 0 2-2z"/>',
+    journal: '<path d="M5 4h14v16H5z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    scale: '<path d="M12 4v16"/><path d="M6 8h12"/><path d="M6 8 3 15h6z"/><path d="M18 8l-3 7h6z"/>',
+    tree: '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-2h12v2"/>',
+    balance: '<path d="M4 20h16"/><path d="M6 20V10h12v10"/><path d="M9 10V7h6v3"/>',
+    def: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8"/>'
   };
   E.workspace = function (modId) {
     var w = WS[modId];
@@ -450,7 +459,7 @@
       + '<div class="ch-tools"><button class="e15-ib">' + I.dots + '</button></div></div><div class="e15-chartbox" id="e15Chart"></div></div></div>'
       + '<div class="e15-cards4">' + cards + '</div>'
       + '<div class="e15-block"><div class="e15-block-h">الاختصارات</div><div class="e15-sc">'
-      + w.shortcuts.map(function (s) { return '<div class="e15-sc-i" onclick="navigate(\'' + s[0] + '\')"><span class="e15-sc-ico">' + I.doc + '</span>' + E.esc(s[1]) + '</div>'; }).join('')
+      + w.shortcuts.map(function (s) { return '<div class="e15-sc-i" onclick="navigate(\'' + s[0] + '\')"><span class="e15-sc-ico">' + svg_(SCI[s[2]] || SCI.def) + '</span>' + E.esc(s[1]) + '</div>'; }).join('')
       + '</div></div>'
       + '<div class="e15-secs">'
       + w.sections.map(function (sec) {
