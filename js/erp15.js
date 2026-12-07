@@ -521,6 +521,9 @@
       screens.push({ key: 'pricelists', html: '<span class="nav-icon">' + svg_('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/>') + '</span><span>قوائم الأسعار</span>' });
       screens.push({ key: 'customerstatement', html: '<span class="nav-icon">' + svg_('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h3"/>') + '</span><span>كشف حساب عميل</span>' });
     }
+    if (modId === 'purchasing') {
+      screens.push({ key: 'purchaseorders', html: '<span class="nav-icon">' + svg_('<path d="M4 6h11l4 4v8H4z"/><path d="M15 6v4h4"/><path d="M8 14h7"/>') + '</span><span>أوامر الشراء</span>' });
+    }
     var subs = screens.map(function (s) {
       return '<div class="nav-item e15-sb-sub" data-key="' + s.key + '" onclick="navigate(\'' + s.key + '\')">' + s.html + '</div>';
     }).join('');
@@ -1204,6 +1207,12 @@
           try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'pos'); }); } catch (e) {}
           return E.pos();
         }
+        if (key === 'purchaseorders') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'purchaseorders'); }); } catch (e) {}
+          return E.purchaseOrders();
+        }
         if (key === 'pricelists' || key === 'priceLists' || key === 'pricelist') {
           document.body.classList.remove('ex-noside');
           if (curWs) E.sidebar(curWs);
@@ -1377,6 +1386,130 @@
       + '<td class="num">' + E.money(credit) + '</td><td class="num">' + E.money(debit - credit) + '</td></tr></tfoot></table></div>'
       + '</div>';
     return true;
+  };
+
+  /* ---------------- Purchase Orders (ERPNext v15: أمر شراء) ---------------- */
+  var PO = { q: '', sup: '', tab: 'all', page: 1 };
+  function poSeed_() {
+    if (S.purchaseOrders && S.purchaseOrders.length) return S.purchaseOrders;
+    var sups = ['مؤسسة الرياض للتوريدات', 'شركة الدلتا للإلكترونيات', 'الشرق للأثاث المكتبي', 'مصنع النور للبلاستيك'];
+    var rows = [
+      ['PO-2026-0001', 0, '2026-01-08', '2026-01-20', 'received', 128400, 100],
+      ['PO-2026-0002', 1, '2026-01-19', '2026-02-02', 'partial', 76400, 60],
+      ['PO-2026-0003', 2, '2026-02-03', '2026-02-17', 'received', 45200, 100],
+      ['PO-2026-0004', 1, '2026-02-21', '2026-03-06', 'ordered', 213800, 0],
+      ['PO-2026-0005', 3, '2026-03-02', '2026-03-16', 'ordered', 34750, 0],
+      ['PO-2026-0006', 0, '2026-03-11', '2026-03-25', 'draft', 58900, 0],
+      ['PO-2026-0007', 2, '2026-03-18', '2026-04-01', 'cancelled', 19200, 0]
+    ];
+    S.purchaseOrders = rows.map(function (r, i) {
+      return { id: 'po' + (i + 1), no: r[0], sup: sups[r[1]], date: r[2], due: r[3], status: r[4], total: r[5], recv: r[6], items: 4 + (i % 5) };
+    });
+    saveS_(S);
+    return S.purchaseOrders;
+  }
+  var POF = {
+    all: ['الكل', function () { return true; }],
+    draft: ['مسودة', function (r) { return r.status === 'draft'; }],
+    ordered: ['مؤكد', function (r) { return r.status === 'ordered'; }],
+    partial: ['استلام جزئي', function (r) { return r.status === 'partial'; }],
+    received: ['تم الاستلام', function (r) { return r.status === 'received'; }],
+    cancelled: ['ملغي', function (r) { return r.status === 'cancelled'; }]
+  };
+  var PO_LBL = { draft: 'مسودة', ordered: 'مؤكد', partial: 'استلام جزئي', received: 'تم الاستلام', cancelled: 'ملغي' };
+  function poRows_() {
+    var f = POF[PO.tab] || POF.all;
+    return poSeed_().filter(function (r) {
+      if (!f[1](r)) return false;
+      if (PO.sup && r.sup !== PO.sup) return false;
+      if (PO.q) {
+        var q = PO.q.toLowerCase();
+        if (String(r.no).toLowerCase().indexOf(q) < 0 && String(r.sup).toLowerCase().indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+  }
+  E.poSet = function (k, v) { PO[k] = v; PO.page = 1; E.purchaseOrders(); };
+  E.poReceive = function (id) {
+    var r = poSeed_().filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    r.recv = 100; r.status = 'received'; saveS_(S); E.purchaseOrders();
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'تم تسجيل استلام ' + r.no + ' بالكامل (وضع تجريبي).';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
+  };
+  E.poExport = function () {
+    return E.exportSheet('purchase-orders', 'أوامر الشراء',
+      ['الرقم', 'المورد', 'تاريخ الأمر', 'تاريخ التسليم المتوقع', 'الحالة', 'الإجمالي', 'نسبة الاستلام'],
+      [18, 28, 14, 18, 14, 16, 14],
+      poRows_().map(function (r) {
+        return [r.no, r.sup, E.date(r.date), E.date(r.due), PO_LBL[r.status] || r.status, Math.round(r.total * 100) / 100, r.recv + '%'];
+      }));
+  };
+  E.purchaseOrders = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var all = poSeed_(), rows = poRows_();
+    var open = all.filter(function (r) { return r.status === 'ordered' || r.status === 'partial'; });
+    var openVal = open.reduce(function (s, r) { return s + r.total; }, 0);
+    var late = open.filter(function (r) { return r.due < '2026-03-10'; }).length;
+    var sups = [];
+    all.forEach(function (r) { if (sups.indexOf(r.sup) < 0) sups.push(r.sup); });
+    var supOpts = '<option value="">كل الموردين</option>' + sups.map(function (s) {
+      return '<option' + (s === PO.sup ? ' selected' : '') + '>' + E.esc(s) + '</option>';
+    }).join('');
+    var tabs = Object.keys(POF).map(function (k) {
+      var n = poSeed_().filter(POF[k][1]).length;
+      return '<button class="e15-po-tab' + (PO.tab === k ? ' on' : '') + '" onclick="ERP15.poSet(\'tab\',\'' + k + '\')">'
+        + POF[k][0] + '<span>' + n + '</span></button>';
+    }).join('');
+    box.innerHTML = '<div class="e15-page e15-po">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'purchasing\')">المشتريات</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">أوامر الشراء ' + DEMO_TAG + '</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.poExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-ib" onclick="ERP15.purchaseOrders()">' + I.refresh + '</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.poToast()">' + I.plus + 'أمر شراء جديد</button>'
+      + '</div></div>'
+      + '<div class="e15-po-ribbon">'
+      + '<div class="c"><span>أوامر مفتوحة</span><b>' + open.length + '</b></div>'
+      + '<div class="c"><span>قيمة الأوامر المفتوحة</span><b>' + E.money(openVal) + '</b></div>'
+      + '<div class="c warn"><span>متأخرة عن موعد التسليم</span><b>' + late + '</b></div>'
+      + '<div class="c"><span>إجمالي الأوامر</span><b>' + all.length + '</b></div>'
+      + '</div>'
+      + '<div class="e15-po-tabs">' + tabs + '</div>'
+      + '<div class="e15-sa-filters"><span class="e15-sa-f"><label>المورد</label>'
+      + '<select class="e15-pill" onchange="ERP15.poSet(\'sup\',this.value)">' + supOpts + '</select></span>'
+      + '<input class="e15-pill" placeholder="بحث بالرقم أو المورد" value="' + E.esc(PO.q) + '" oninput="ERP15.poSet(\'q\',this.value)">'
+      + '</div>'
+      + '<div class="e15-so-tblwrap"><table class="e15-tbl e15-po-tbl"><thead><tr>'
+      + '<th>الرقم</th><th>المورد</th><th>تاريخ الأمر</th><th>التسليم المتوقع</th><th>الحالة</th>'
+      + '<th class="num">الإجمالي</th><th>الاستلام</th><th></th></tr></thead><tbody>'
+      + (rows.length ? rows.map(function (r) {
+          return '<tr><td class="e15-po-no">' + E.esc(r.no) + '</td>'
+            + '<td>' + E.esc(r.sup) + '</td>'
+            + '<td>' + E.date(r.date) + '</td>'
+            + '<td' + (r.due < '2026-03-10' && r.status !== 'received' ? ' class="e15-po-late"' : '') + '>' + E.date(r.due) + '</td>'
+            + '<td><span class="e15-po-st ' + r.status + '">' + (PO_LBL[r.status] || r.status) + '</span></td>'
+            + '<td class="num">' + E.money(r.total) + '</td>'
+            + '<td><span class="e15-po-bar"><i style="width:' + r.recv + '%"></i></span><span class="e15-po-pct">' + r.recv + '%</span></td>'
+            + '<td class="e15-po-act">' + (r.status === 'ordered' || r.status === 'partial'
+                ? '<button class="e15-po-rcv" onclick="ERP15.poReceive(\'' + r.id + '\')">استلام</button>' : '') + '</td></tr>';
+        }).join('') : '<tr><td colspan="8" class="e15-cs-empty">لا توجد أوامر شراء مطابقة</td></tr>')
+      + '</tbody></table></div>'
+      + '<div class="e15-po-foot">' + rows.length + ' أمر شراء · إجمالي القيمة '
+      + E.money(rows.reduce(function (s, r) { return s + r.total; }, 0)) + '</div>'
+      + '</div>';
+    return true;
+  };
+  E.poToast = function () {
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'إنشاء أمر شراء متاح في النسخة الحقيقية — المعاينة على وضع تجريبي.';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
   };
 
   /* ---------------- emoji -> line SVG icons + required asterisk ---------------- */
