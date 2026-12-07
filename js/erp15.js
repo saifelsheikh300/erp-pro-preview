@@ -15,6 +15,7 @@
     heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20.8 8.6a5 5 0 0 0-8.8-2.7A5 5 0 0 0 3.2 8.6C2 12 5 15 12 19c7-4 10-7 8.8-10.4Z"/></svg>',
     comment: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg>',
     dots: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.3-4.3"/></svg>',
     download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 4v10m0 0 4-4m-4 4-4-4"/><path d="M4 18h16"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 6 4 12l5 6"/><path d="M4 12h16"/></svg>',
   };
@@ -303,13 +304,12 @@
       + [['details', 'تفاصيل'], ['payments', 'المدفوعات'], ['contact', 'معلومات الاتصال والعنوان'], ['terms', 'الشروط'], ['more', 'المزيد من المعلومات']]
           .map(function (t) { return '<button class="e15-tab' + (F.tab === t[0] ? ' on' : '') + '" onclick="ERP15.tab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('')
       + '</div>'
-      + '<div class="e15-form-body"><div class="e15-form-main">' + pane_(r) + '</div>'
-      + '<aside class="e15-form-side">'
+      + '<div class="e15-form-body"><aside class="e15-form-side">'
       + ['مركز التكلفة', 'المرفقات', 'بطاقات', 'مشاركة'].map(function (l) {
           return '<div class="e15-side-row"><span>' + l + '</span><span class="erp-plus">+</span></div>'; }).join('')
       + '<div class="e15-side-meta">♥ ' + int_(r.likes || 0) + ' · 💬 ' + int_(r.comments || 0)
       + '<br>آخر مرة تم تعديلها · الآن<br>أنشأه: ' + E.esc(r.createdBy || '—') + '</div>'
-      + '</aside></div></div></div>';
+      + '</aside><div class="e15-form-main">' + pane_(r) + '</div></div></div></div>';
   };
 
   function field_(label, id, val, opts) {
@@ -349,8 +349,8 @@
     return '<div class="e15-sec"><div class="e15-sec-h">معلومات أساسية</div><div class="e15-grid">'
       + field_('العميل', 'f_customer', r.customer, { req: true })
       + field_('شركة', 'f_company', r.company, { req: true })
-      + field_('تاريخ الترحيل', 'f_date', r.date, { req: true, type: 'date' })
-      + field_('تاريخ استحقاق السداد', 'f_due', r.due, { req: true, type: 'date' })
+      + field_('تاريخ الترحيل', 'f_date', E.date(r.date), { req: true })
+      + field_('تاريخ استحقاق السداد', 'f_due', E.date(r.due), { req: true })
       + '</div></div>'
       + '<div class="e15-sec"><div class="e15-sec-h">المحاسبة</div><div class="e15-grid">'
       + field_('الحالة', 'f_status', r.status, { options: [['draft', 'مسودة'], ['unpaid', 'غير مدفوع'], ['paid', 'مدفوع'], ['overdue', 'متأخر']] })
@@ -376,8 +376,9 @@
     var g = function (id) { var el = document.getElementById(id); return el ? el.value : undefined; };
     if (g('f_customer') !== undefined) r.customer = g('f_customer');
     if (g('f_company') !== undefined) r.company = g('f_company');
-    if (g('f_date') !== undefined) r.date = g('f_date');
-    if (g('f_due') !== undefined) r.due = g('f_due');
+    var toIso = function (v) { var m = String(v || '').match(/^(\d{2})-(\d{2})-(\d{4})$/); return m ? (m[3] + '-' + m[2] + '-' + m[1]) : v; };
+    if (g('f_date') !== undefined) r.date = toIso(g('f_date'));
+    if (g('f_due') !== undefined) r.due = toIso(g('f_due'));
     if (g('f_status') !== undefined) r.status = g('f_status');
     saveS_(S);
     if (window.showToast_) { try { showToast_('تم حفظ الفاتورة (محليًا)', 'success'); } catch (e) {} }
