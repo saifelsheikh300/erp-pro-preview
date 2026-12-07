@@ -739,7 +739,7 @@
     Array.prototype.forEach.call(badges, function (c) {
       var i = +c.getAttribute('data-i');
       var b = c.querySelector('.e15-pos-badge');
-      if (b) b.textContent = POS.cart[i] || 0;
+      if (b) { b.textContent = POS.cart[i] || 0; b.style.display = POS.cart[i] ? '' : 'none'; }
       c.classList.toggle('in', !!POS.cart[i]);
     });
   };
@@ -759,7 +759,7 @@
     box.innerHTML = list.map(function (o) {
       var p = o.p;
       return '<div class="e15-pos-card' + (POS.cart[o.i] ? ' in' : '') + '" data-i="' + o.i + '" onclick="ERP15.posAdd(' + o.i + ')">'
-        + '<span class="e15-pos-badge">' + (POS.cart[o.i] || 0) + '</span>'
+        + (POS.cart[o.i] ? '<span class="e15-pos-badge">' + POS.cart[o.i] + '</span>' : '')
         + '<div class="e15-pos-img">' + svg_(PIC[p.ic] || PIC.book) + '</div>'
         + '<div class="e15-pos-name">' + E.esc(p.n) + '</div>'
         + '<div class="e15-pos-price">' + E.money(p.p) + '</div></div>';
@@ -843,6 +843,163 @@
     } catch (e) {}
   };
 
+  /* ---------------- Sales Orders (ERPNext v15: أوامر البيع) ---------------- */
+  var SO = { q: '', status: 'الكل', sort: 'date', dir: -1, sel: {}, page: 1, per: 10 };
+  function soSeed_() {
+    if (S.orders && S.orders.length) return S.orders;
+    var custs = (S.customers || []).map(function (c) { return c.name; });
+    if (!custs.length) custs = ['شركة النيل للتجارة', 'Grant Plastics Ltd', 'West View Software Ltd'];
+    var st = ['مسودة', 'مؤكد', 'قيد التسليم', 'تم التسليم', 'ملغي'];
+    S.orders = [];
+    for (var i = 1; i <= 9; i++) {
+      S.orders.push({
+        id: 'so' + i,
+        no: 'SO-2026-' + ('000' + i).slice(-5),
+        customer: custs[i % custs.length],
+        date: '2026-05-' + ('0' + ((i * 3) % 28 + 1)).slice(-2),
+        delivery: '2026-06-' + ('0' + ((i * 5) % 28 + 1)).slice(-2),
+        status: st[i % st.length],
+        total: [228600, 15130, 67000, 32000, 20000, 125000, 43500, 9800, 76000][i - 1],
+        done: [100, 60, 0, 100, 40, 0, 80, 100, 20][i - 1]
+      });
+    }
+    saveS_(S);
+    return S.orders;
+  }
+  var SO_CHIP = {
+    'مسودة': ['#eef0f2', '#4b5563'], 'مؤكد': ['#e8f0fe', '#2563a8'], 'قيد التسليم': ['#fff4e0', '#a8620a'],
+    'تم التسليم': ['#e7f6ec', '#1f7a3f'], 'ملغي': ['#fdecec', '#b3261e']
+  };
+  function soChip_(s) {
+    var c = SO_CHIP[s] || ['#eef0f2', '#4b5563'];
+    return '<span class="e15-so-chip" style="background:' + c[0] + ';color:' + c[1] + '">' + E.esc(s) + '</span>';
+  }
+  function soRows_() {
+    var rows = soSeed_().slice();
+    if (SO.q) {
+      var q = SO.q.toLowerCase();
+      rows = rows.filter(function (r) { return (r.no + ' ' + r.customer).toLowerCase().indexOf(q) >= 0; });
+    }
+    if (SO.status !== 'الكل') rows = rows.filter(function (r) { return r.status === SO.status; });
+    rows.sort(function (a, b) {
+      var k = SO.sort, x = a[k], y = b[k];
+      if (typeof x === 'number') return (x - y) * SO.dir;
+      return String(x).localeCompare(String(y)) * SO.dir;
+    });
+    return rows;
+  }
+  E.soSet = function (k, v) { SO[k] = v; SO.page = 1; E.orders(); };
+  E.soSort = function (k) { if (SO.sort === k) SO.dir = -SO.dir; else { SO.sort = k; SO.dir = 1; } E.orders(); };
+  E.soSel = function (id) { SO.sel[id] = !SO.sel[id]; E.orders(); };
+  E.soSelAll = function (on) { soRows_().forEach(function (r) { SO.sel[r.id] = !!on; }); E.orders(); };
+  E.soBulk = function (what) {
+    var ids = Object.keys(SO.sel).filter(function (k) { return SO.sel[k]; });
+    if (!ids.length) return;
+    if (what === 'delete') S.orders = soSeed_().filter(function (r) { return ids.indexOf(r.id) < 0; });
+    if (what === 'cancel') soSeed_().forEach(function (r) { if (ids.indexOf(r.id) >= 0) r.status = 'ملغي'; });
+    if (what === 'confirm') soSeed_().forEach(function (r) { if (ids.indexOf(r.id) >= 0) r.status = 'مؤكد'; });
+    SO.sel = {}; saveS_(S); E.orders();
+  };
+  E.soExport = function () {
+    var rows = soRows_();
+    return E.exportSheet('sales-orders', 'أوامر البيع',
+      ['الرقم', 'العميل', 'التاريخ', 'تاريخ التسليم', 'الحالة', 'المبلغ', 'نسبة التنفيذ'],
+      [18, 30, 14, 16, 14, 16, 14],
+      rows.map(function (r) {
+        return [r.no, r.customer, E.date(r.date), E.date(r.delivery), r.status,
+                Math.round(r.total * 100) / 100, r.done / 100];
+      }));
+  };
+  E.soOpen = function (id) {
+    var r = soSeed_().filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    var d = document.createElement('div');
+    d.className = 'e15-drawer-bg';
+    d.innerHTML = '<div class="e15-drawer"><div class="dh"><span>أمر بيع ' + E.esc(r.no) + '</span>'
+      + '<button class="e15-ib" onclick="this.closest(\'.e15-drawer-bg\').remove()">×</button></div>'
+      + '<div class="db">'
+      + '<div class="row"><span>العميل</span><b>' + E.esc(r.customer) + '</b></div>'
+      + '<div class="row"><span>التاريخ</span><b>' + E.date(r.date) + '</b></div>'
+      + '<div class="row"><span>تاريخ التسليم</span><b>' + E.date(r.delivery) + '</b></div>'
+      + '<div class="row"><span>الحالة</span><b>' + soChip_(r.status) + '</b></div>'
+      + '<div class="row"><span>المبلغ</span><b>' + E.money(r.total) + '</b></div>'
+      + '<div class="row"><span>نسبة التنفيذ</span><b>' + r.done + '%</b></div>'
+      + '<div class="bar"><i style="width:' + r.done + '%"></i></div>'
+      + '</div><div class="df"><button class="e15-btn" onclick="this.closest(\'.e15-drawer-bg\').remove()">إغلاق</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.soToast()">إنشاء فاتورة</button></div></div>';
+    document.getElementById('content').appendChild(d);
+  };
+  E.soToast = function () {
+    var t = document.createElement('div');
+    t.className = 'e15-toast';
+    t.textContent = 'التحويل لفاتورة مبيعات جاهز في النسخة الحقيقية — المعاينة على وضع تجريبي.';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3800);
+  };
+  E.orders = function () {
+    var box = document.getElementById('content');
+    if (!box) return false;
+    var all = soSeed_(), rows = soRows_();
+    var pages = Math.max(1, Math.ceil(rows.length / SO.per));
+    var page = Math.min(SO.page, pages);
+    var view = rows.slice((page - 1) * SO.per, page * SO.per);
+    var sum = function (f) { return all.filter(f).reduce(function (s, r) { return s + r.total; }, 0); };
+    var kpi = [
+      ['إجمالي الأوامر', E.money(sum(function () { return true; })), all.length + ' أمر'],
+      ['قيد التسليم', E.money(sum(function (r) { return r.status === 'قيد التسليم'; })), all.filter(function (r) { return r.status === 'قيد التسليم'; }).length + ' أمر'],
+      ['تم التسليم', E.money(sum(function (r) { return r.status === 'تم التسليم'; })), all.filter(function (r) { return r.status === 'تم التسليم'; }).length + ' أمر'],
+      ['مسودة', E.money(sum(function (r) { return r.status === 'مسودة'; })), all.filter(function (r) { return r.status === 'مسودة'; }).length + ' أمر']
+    ];
+    var selCount = Object.keys(SO.sel).filter(function (k) { return SO.sel[k]; }).length;
+    var th = function (k, label, cls) {
+      var arrow = SO.sort === k ? (SO.dir > 0 ? ' ↑' : ' ↓') : '';
+      return '<th class="' + (cls || '') + '" onclick="ERP15.soSort(\'' + k + '\')">' + label + arrow + '</th>';
+    };
+    box.innerHTML = '<div class="e15-page e15-so">'
+      + '<div class="e15-crumb2"><a onclick="exOpenModule_(\'sales\')">المبيعات</a><span>›</span></div>'
+      + '<div class="e15-head"><div class="e15-title">أوامر البيع</div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.soExport()">' + I.download + 'تصدير Excel</button>'
+      + '<button class="e15-btn">عرض منسدل ' + I.chevron + '</button>'
+      + '<button class="e15-ib" onclick="ERP15.orders()">' + I.refresh + '</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.soToast()">' + I.plus + 'إضافة أمر بيع</button>'
+      + '</div></div>'
+      + '<div class="e15-so-kpis">' + kpi.map(function (k) {
+          return '<div class="e15-so-kpi"><div class="l">' + k[0] + '</div><div class="v">' + k[1] + '</div><div class="s">' + k[2] + '</div></div>';
+        }).join('') + '</div>'
+      + '<div class="e15-so-bar">'
+      + '<div class="chips">' + ['الكل', 'مسودة', 'مؤكد', 'قيد التسليم', 'تم التسليم', 'ملغي'].map(function (s) {
+          return '<span class="e15-so-tab' + (SO.status === s ? ' on' : '') + '" onclick="ERP15.soSet(\'status\',\'' + s + '\')">' + s + '</span>';
+        }).join('') + '</div>'
+      + '<div class="right"><input class="e15-pos-in" placeholder="بحث برقم الأمر أو العميل" value="' + E.esc(SO.q) + '" oninput="ERP15.soSet(\'q\',this.value)"></div>'
+      + '</div>'
+      + (selCount ? '<div class="e15-bulk"><span>' + selCount + ' محدد</span>'
+          + '<button class="e15-btn" onclick="ERP15.soBulk(\'confirm\')">تأكيد</button>'
+          + '<button class="e15-btn" onclick="ERP15.soBulk(\'cancel\')">إلغاء</button>'
+          + '<button class="e15-btn danger" onclick="ERP15.soBulk(\'delete\')">حذف</button></div>' : '')
+      + '<div class="e15-so-tblwrap"><table class="e15-tbl e15-so-tbl"><thead><tr>'
+      + '<th class="ck"><input type="checkbox" class="e15-cb" onclick="ERP15.soSelAll(this.checked)"></th>'
+      + th('no', 'الرقم') + th('customer', 'العميل') + th('date', 'التاريخ') + th('delivery', 'تاريخ التسليم')
+      + th('status', 'الحالة') + th('total', 'المبلغ', 'num') + th('done', 'نسبة التنفيذ', 'num') + '<th class="acts"></th>'
+      + '</tr></thead><tbody>'
+      + view.map(function (r) {
+          return '<tr>'
+            + '<td class="ck"><input type="checkbox" class="e15-cb"' + (SO.sel[r.id] ? ' checked' : '') + ' onclick="event.stopPropagation();ERP15.soSel(\'' + r.id + '\')"></td>'
+            + '<td><a class="lnk" onclick="ERP15.soOpen(\'' + r.id + '\')">' + E.esc(r.no) + '</a></td>'
+            + '<td>' + E.esc(r.customer) + '</td><td>' + E.date(r.date) + '</td><td>' + E.date(r.delivery) + '</td>'
+            + '<td>' + soChip_(r.status) + '</td><td class="num">' + E.money(r.total) + '</td>'
+            + '<td class="num"><div class="e15-prog"><i style="width:' + r.done + '%"></i></div><span class="pc">' + r.done + '%</span></td>'
+            + '<td class="acts"><span class="rowico" title="فتح" onclick="ERP15.soOpen(\'' + r.id + '\')">' + I.doc + '</span></td>'
+            + '</tr>';
+        }).join('')
+      + '</tbody></table></div>'
+      + '<div class="e15-so-foot"><span>' + rows.length + ' من ' + all.length + ' أمر</span>'
+      + '<span class="pager"><button ' + (page <= 1 ? 'disabled' : '') + ' onclick="ERP15.soSet(\'page\',' + (page - 1) + ')">›</button>'
+      + '<b>' + page + '</b><button ' + (page >= pages ? 'disabled' : '') + ' onclick="ERP15.soSet(\'page\',' + (page + 1) + ')">‹</button></span></div>'
+      + '</div>';
+    return true;
+  };
+
   /* ---------------- hooks ---------------- */
   function hook(name, fn) {
     var orig = window[name];
@@ -882,6 +1039,12 @@
   if (typeof origNavFn === 'function') {
     window.navigate = function (key) {
       try {
+        if (key === 'orders') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'orders'); }); } catch (e) {}
+          return E.orders();
+        }
         if (key === 'pos') {
           document.body.classList.remove('ex-noside');
           if (curWs) E.sidebar(curWs);
