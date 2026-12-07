@@ -706,10 +706,10 @@
   E.mzNewLoadItems = function () {
     var sb = mzSb_();
     if (!sb || MZ_NEW.items) return;
-    sb.from('product_variants').select('code,price,products(name)').limit(500).then(function (res) {
+    sb.from('product_variants').select('code,special_price,price_override,products(name)').limit(500).then(function (res) {
       if (res.error) { MZ_NEW.err = 'تعذّر تحميل الأصناف: ' + res.error.message; E.mzNewPaint(); return; }
       MZ_NEW.items = (res.data || []).map(function (v) {
-        return { code: v.code, name: (v.products && v.products.name) || v.code, price: Number(v.price) || 0 };
+        return { code: v.code, name: (v.products && v.products.name) || v.code, price: Number(v.price_override || v.special_price || 0) || 0 };
       });
       E.mzNewPaint();
     }, function (e) { MZ_NEW.err = 'تعذّر تحميل الأصناف'; E.mzNewPaint(); });
