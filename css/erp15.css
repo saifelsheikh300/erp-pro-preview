@@ -176,12 +176,12 @@
 .e15-sb-head{display:flex; align-items:center; justify-content:space-between; padding:4px 14px 10px; font-size:16px; font-weight:800; color:#1f272e;}
 .e15-sb-head button{border:0; background:none; padding:4px; cursor:pointer; color:#4b5563; display:inline-flex;}
 .e15-sb-head svg{width:18px; height:18px; stroke:currentColor; stroke-width:1.7; fill:none;}
-.e15-sb-ws{display:flex; align-items:center; justify-content:space-between; margin:0 10px 4px; padding:6px 8px; border-radius:6px; font-size:12px; color:#6b7280; cursor:pointer;}
+.e15-sb-ws{display:inline-flex; align-items:center; gap:6px; margin:0 14px 4px; padding:5px 6px; border-radius:6px; font-size:12px; color:#6b7280; cursor:pointer;}
 .e15-sb-ws:hover{background:#f4f5f6;}
 .e15-sb-ws svg{width:14px; height:14px; stroke:currentColor; stroke-width:1.7; fill:none;}
 .e15-sb-sep{height:1px; background:#eef0f2; margin:8px 12px;}
 .e15-sb-cap{font-size:11px; color:#8b9198; padding:8px 14px 2px;}
-.nav-item.e15-sb-mod.active{background:#f4f5f6; border-radius:6px; font-weight:700; color:#1f272e;}
+.nav-item.e15-sb-mod.active{background:#f4f5f6; border-radius:6px; font-weight:700; color:#1f272e; box-shadow:none;}
 .e15-sb-chev{margin-inline-start:auto; display:inline-flex; color:#8b9198;}
 .e15-sb-chev svg{width:14px; height:14px; stroke:currentColor; stroke-width:1.7; fill:none;}
 .nav-item.e15-sb-home .nav-icon svg, .nav-item.e15-sb-mod .nav-icon svg{width:16px; height:16px; stroke:#525252; stroke-width:1.6; fill:none; display:block;}
