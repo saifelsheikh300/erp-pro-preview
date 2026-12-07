@@ -279,7 +279,7 @@
     var head = '<div class="mz-dash-head"><div class="who">'
       + eyebrow('مركز إدارة الأعمال')
       + '<h1>' + greet + '، سيف</h1>'
-      + '<p>Elsharkawy — ملخص مالي وتشغيلي مباشر</p></div>'
+      + '<p>' + E.esc((E.companyName() ? E.companyName() + ' — ' : '') + 'ملخص مالي وتشغيلي مباشر') + '</p></div>'
       + '<div class="acts"><button class="mz-customize" onclick="ERP15.mzGo(\'#hubsettings\',\'الإعدادات\',\'الإعدادات\')">تخصيص لوحة المعلومات</button>'
       + '<div class="mz-period">' + DASH_PERIODS.map(function (p) {
           return '<button class="mz-ptab' + (period === p ? ' on' : '') + '" onclick="ERP15.dashPeriod(\'' + p + '\')">' + p + '</button>';
@@ -650,7 +650,7 @@
   E.mzInvPrint = function (id) {
     var r = null;
     MZ_INV.rows.forEach(function (x) { if (!r && String(x.id) === String(id)) r = x; });
-    E.printDoc('invoice', null, false, r ? {
+    E.printDoc('invoice', null, true, r ? {
       no: r.no, customer: r.customer, date: r.date, due: r.due, items: [], total: r.total, paid: r.paid
     } : null);
   };
@@ -1144,6 +1144,115 @@
       + '<rect x="19" y="22" width="2" height="2"/><rect x="23" y="23" width="2" height="2"/><rect x="26" y="21" width="2" height="2"/>'
       + '</g></svg></div><span>كود الفاتورة الإلكترونية<br>يظهر هنا بعد الربط</span></div>';
   }
+
+  /* ---------------- company identity (from settings, never hardcoded) ---------------- */
+  E.CO = { name: '', nameEn: '', address: '', phone: '', tax: '', cr: '', logo: '', brand: '', printSize: '', loaded: false };
+
+  E.companyName = function () { return E.CO.name || E.CO.brand || ''; };
+
+  E.applyCompany = function () {
+    var nm = E.companyName();
+    var sub = E.CO.brand || '';
+    var t = document.querySelector('.mz-side .brand .t');
+    var s = document.querySelector('.mz-side .brand .s');
+    if (t) t.textContent = nm || '—';
+    if (s) s.textContent = sub || '';
+    var lg = document.querySelector('.mz-side .brand .logo');
+    if (lg) lg.textContent = (nm || '?').trim().charAt(0);
+    if (nm) document.title = nm;
+    var d = document.querySelector('.mz-hub p, #app .mz-hub p');
+    if (d) d.textContent = (nm ? nm + ' — ' : '') + 'ملخص مالي وتشغيلي مباشر';
+  };
+
+  E.companyLoad = function (tries) {
+    var sb = mzSb_();
+    if (!sb) { if ((tries || 0) < 20) setTimeout(function () { E.companyLoad((tries || 0) + 1); }, 300); return; }
+    var p1 = sb.from('companies').select('name,name_en,address,phone,tax_registration_number,commercial_register,logo_url,is_active').limit(1);
+    var p2 = sb.from('settings').select('key,value').in('key', ['brandName', 'print_size']);
+    Promise.all([p1, p2]).then(function (res) {
+      var c = (res[0] && res[0].data && res[0].data[0]) || {};
+      var st = {};
+      ((res[1] && res[1].data) || []).forEach(function (r) { st[r.key] = r.value; });
+      E.CO.name = String(c.name || '').trim();
+      E.CO.nameEn = String(c.name_en || '').trim();
+      E.CO.address = String(c.address || '').trim();
+      E.CO.phone = String(c.phone || '').trim();
+      E.CO.tax = String(c.tax_registration_number || '').trim();
+      E.CO.cr = String(c.commercial_register || '').trim();
+      E.CO.logo = String(c.logo_url || '').trim();
+      E.CO.brand = String(st.brandName || '').trim();
+      E.CO.printSize = String(st.print_size || '').trim();
+      E.CO.loaded = true;
+      E.applyCompany();
+    }, function () { E.CO.loaded = true; E.applyCompany(); });
+    setTimeout(E.applyCompany, 800);
+  };
+
+  /* ---------------- print sizes ---------------- */
+  E.PRINT_SIZES = {
+    a4: { label: 'A4 طولي', cls: 'mz-print--a4' },
+    a5: { label: 'A5', cls: 'mz-print--a5' },
+    th80: { label: 'حراري 80 مم', cls: 'mz-print--th80' },
+    th58: { label: 'حراري 58 مم', cls: 'mz-print--th58' }
+  };
+  E.printSize = function () {
+    var v = E.CO.printSize || '';
+    try { v = localStorage.getItem('mz_print_size') || v; } catch (e) {}
+    return E.PRINT_SIZES[v] ? v : 'a4';
+  };
+  E.printSizeSet = function (v) {
+    try { localStorage.setItem('mz_print_size', v); } catch (e) {}
+    E.printAgain(v);
+  };
+  var MZ_PRT = { kind: 'invoice', id: null, override: null, size: 'a4' };
+  E.printAgain = function (size) {
+    MZ_PRT.size = size || MZ_PRT.size;
+    E.printDoc(MZ_PRT.kind, MZ_PRT.id, true, MZ_PRT.override, MZ_PRT.size);
+  };
+  function printBar_(size) {
+    return '<div class="mz-print__bar">'
+      + '<div class="bar-sizes">' + Object.keys(E.PRINT_SIZES).map(function (k) {
+        return '<button class="bar-chip' + (k === size ? ' on' : '') + '" onclick="ERP15.printSizeSet(\'' + k + '\')">' + E.PRINT_SIZES[k].label + '</button>';
+      }).join('') + '</div>'
+      + '<div class="bar-acts"><button class="bar-go" onclick="ERP15.printNow()">طباعة</button>'
+      + '<button class="bar-x" onclick="ERP15.printClose()">إغلاق</button></div></div>';
+  }
+  E.printNow = function () {
+    document.body.classList.add('mz-printing');
+    setTimeout(function () { try { window.print(); } catch (e) {} document.body.classList.remove('mz-printing'); }, 80);
+  };
+
+  function thermalHTML_(r, kind, size) {
+    var items = Array.isArray(r.items) ? r.items : [];
+    var tot = Number(r.total || 0);
+    if (!tot && items.length) {
+      tot = items.reduce(function (a, it) { return a + Number(it.q || 0) * Number(it.r || 0); }, 0);
+    }
+    var paid = Number(r.paid || 0);
+    var remain = Math.max(0, tot - paid);
+    var nm = E.companyName();
+    var lines = items.length ? items.map(function (it) {
+      var q = Number(it.q || 0), pr = Number(it.r || 0);
+      return '<div class="th-item"><div class="th-item__n">' + E.esc(it.n || it.name || it.code || '') + '</div>'
+        + '<div class="th-item__l"><span>' + int_(q) + ' × ' + E.money(pr) + '</span><b>' + E.money(Math.round(q * pr * 100) / 100) + '</b></div></div>';
+    }).join('') : '<div class="th-empty">لا توجد بنود</div>';
+    return '<div class="mz-print__sheet mz-th ' + (size === 'th58' ? 'mz-th--58' : 'mz-th--80') + '">'
+      + '<div class="th-co">' + E.esc(nm || '—') + '</div>'
+      + '<div class="th-sub">' + E.esc(DOC_TITLES[kind] || DOC_TITLES.invoice) + '</div>'
+      + '<div class="th-row"><span>رقم</span><b>' + E.esc(r.no || '—') + '</b></div>'
+      + '<div class="th-row"><span>التاريخ</span><b>' + dmy_(r.date) + '</b></div>'
+      + '<div class="th-row"><span>العميل</span><b>' + E.esc(r.customer || 'عميل نقدي') + '</b></div>'
+      + '<div class="th-sep"></div>'
+      + lines
+      + '<div class="th-sep"></div>'
+      + '<div class="th-tot"><span>الإجمالي</span><b>' + E.money(tot) + '</b></div>'
+      + '<div class="th-row"><span>المدفوع</span><b>' + E.money(paid) + '</b></div>'
+      + '<div class="th-row"><span>المتبقي</span><b>' + E.money(remain) + '</b></div>'
+      + '<div class="th-qr">' + qrBox_() + '</div>'
+      + '<div class="th-foot">' + E.esc(E.CO.phone ? 'هاتف: ' + E.CO.phone : '') + '</div>'
+      + '</div>';
+  }
+
   function printDocHTML(kind, id, override) {
     var S = E.store || {};
     var src = kind === 'purchase' ? (S.purchases || []) : kind === 'quotation' ? (S.quotes || [])
@@ -1173,10 +1282,14 @@
 
     return '<div class="mz-print__sheet">'
       + '<header class="mz-print__head"><div class="co">'
-      + '<div class="co__logo">E</div>'
-      + '<div class="co__info"><b>Elsharkawy</b><span>٢٧ شارع الجلاء، القاهرة، مصر</span>'
-      + '<span>هاتف: 0100 129 8259 · elsharkawy@example.com</span>'
-      + '<span>رقم التسجيل الضريبي: 558-241-903</span></div></div>'
+      + (E.CO.logo ? '<img class="co__logo co__logo--img" src="' + E.esc(E.CO.logo) + '" alt="">'
+        : '<div class="co__logo">' + E.esc((E.companyName() || '?').trim().charAt(0)) + '</div>')
+      + '<div class="co__info"><b>' + E.esc(E.companyName() || '—') + '</b>'
+      + (E.CO.address ? '<span>' + E.esc(E.CO.address) + '</span>' : '')
+      + (E.CO.phone ? '<span>هاتف: ' + E.esc(E.CO.phone) + '</span>' : '')
+      + (E.CO.tax ? '<span>رقم التسجيل الضريبي: ' + E.esc(E.CO.tax) + '</span>' : '')
+      + (E.CO.cr ? '<span>السجل التجاري: ' + E.esc(E.CO.cr) + '</span>' : '')
+      + '</div></div>'
       + '<div class="doc"><h1>' + title + '</h1>'
       + '<div class="doc__row"><span>الرقم</span><b>' + E.esc(r.no || '—') + '</b></div>'
       + '<div class="doc__row"><span>تاريخ الإصدار</span><b>' + dmy_(r.date) + '</b></div>'
@@ -1204,17 +1317,28 @@
       + '<div class="meta"><span>صفحة ١ من ١</span><span>تاريخ الطباعة: ' + dmy_(new Date().toISOString().slice(0,10)) + '</span></div></footer>'
       + '</div>';
   }
-  E.printDoc = function (kind, id, preview, override) {
+  E.printDoc = function (kind, id, preview, override, size) {
     var host = document.getElementById('mzPrint');
     if (!host) { host = document.createElement('div'); host.id = 'mzPrint'; document.body.appendChild(host); }
-    host.className = 'mz-print';
-    host.innerHTML = printDocHTML(kind, id, override);
-    if (preview) { document.body.classList.add('mz-printpreview'); return 'preview'; }
-    document.body.classList.add('mz-printing');
-    setTimeout(function () {
-      try { window.print(); } catch (e) {}
-      document.body.classList.remove('mz-printing');
-    }, 60);
+    MZ_PRT.kind = kind || 'invoice'; MZ_PRT.id = id || null; MZ_PRT.override = override || null;
+    MZ_PRT.size = E.PRINT_SIZES[size] ? size : E.printSize();
+    var sz = MZ_PRT.size;
+    var thermal = sz === 'th80' || sz === 'th58';
+    var r = null;
+    if (thermal) {
+      var S = E.store || {};
+      var src = kind === 'purchase' ? (S.purchases || []) : kind === 'quotation' ? (S.quotes || [])
+        : kind === 'order' ? (S.orders || []) : kind === 'delivery' ? (S.deliveries || []) : (S.invoices || []);
+      (src || []).forEach(function (x) { if (!r && String(x.id) === String(id)) r = x; });
+      if (!r) (S.invoices || []).forEach(function (x) { if (!r && String(x.id) === String(id)) r = x; });
+      r = r || {};
+      if (override) { Object.keys(override).forEach(function (k) { if (override[k] != null) r[k] = override[k]; }); }
+    }
+    host.className = 'mz-print ' + E.PRINT_SIZES[sz].cls;
+    host.innerHTML = printBar_(sz) + (thermal ? thermalHTML_(r, kind, sz) : printDocHTML(kind, id, override));
+    document.body.classList.add('mz-printpreview');
+    if (preview) return 'preview';
+    E.printNow();
   };
   E.printPreview = function (kind, id) { E.printDoc(kind, id, true); };
   E.printClose = function () {
@@ -1234,8 +1358,8 @@
     if (!host) { host = document.createElement('div'); host.id = 'mzPrint'; document.body.appendChild(host); }
     host.className = 'mz-print mz-print--land';
     host.innerHTML = '<div class="mz-print__sheet">'
-      + '<header class="mz-print__head"><div class="co"><div class="co__logo">E</div>'
-      + '<div class="co__info"><b>Elsharkawy</b><span>تقرير مطبوع من Elsharkawy ERP Pro</span></div></div>'
+      + '<header class="mz-print__head"><div class="co"><div class="co__logo">' + E.esc((E.companyName() || '?').trim().charAt(0)) + '</div>'
+      + '<div class="co__info"><b>' + E.esc(E.companyName() || '—') + '</b><span>تقرير مطبوع' + (E.CO.brand ? ' — ' + E.esc(E.CO.brand) : '') + '</span></div></div>'
       + '<div class="doc"><h1>' + E.esc(title || 'تقرير') + '</h1>'
       + '<div class="doc__row"><span>تاريخ الطباعة</span><b>' + dmy_(new Date().toISOString().slice(0, 10)) + '</b></div>'
       + '<div class="doc__row"><span>عدد السطور</span><b>' + rows.length + '</b></div></div></header>'
@@ -1244,7 +1368,7 @@
       + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('')
       + '</tbody></table>'
       + '<footer class="mz-print__foot"><div class="notes"><b>' + E.esc(title || 'تقرير') + '</b></div>'
-      + '<div class="meta"><span>صفحة ١ من ١</span><span>Elsharkawy ERP Pro</span></div></footer>'
+      + '<div class="meta"><span>صفحة ١ من ١</span><span>' + E.esc(E.companyName() || '') + '</span></div></footer>'
       + '</div>';
     document.body.classList.add('mz-printing');
     setTimeout(function () { try { window.print(); } catch (e) {} document.body.classList.remove('mz-printing'); }, 60);
@@ -4022,3 +4146,4 @@
   window.addEventListener('load', polish_);
   try { new MutationObserver(polish_).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
 })();
+  try { setTimeout(function () { E.companyLoad(0); }, 0); } catch (e) {}
