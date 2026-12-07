@@ -387,14 +387,15 @@
       for (var i = 0; i < NAV_GROUPS.length; i++) {
         var g = NAV_GROUPS[i];
         if (!g || g.label !== 'العمليات' || !g.items) continue;
-        if (g.items.some(function (it) { return it.key === 'customers'; })) return;
+        g.items.forEach(function (it) { if (it && it.key === 'orders') it.label = 'الأوردرات'; });
+        if (g.items.some(function (it) { return it.key === 'customers'; })) {
+          if (typeof renderSidebar === 'function') renderSidebar();
+          return;
+        }
         var at = -1;
         for (var j = 0; j < g.items.length; j++) { if (g.items[j].key === 'invoices') { at = j; break; } }
         var item = { key: 'customers', label: 'العملاء', icon: '👥', module: 'Sales' };
         if (at >= 0) g.items.splice(at, 0, item); else g.items.push(item);
-        g.items.forEach(function (it) {
-          if (it && it.key === 'orders' && it.label === 'الأوردرات والعملاء') it.label = 'الأوردرات';
-        });
         try { PAGE_META.customers = ['العملاء', 'قايمة العملاء وأرصدتهم وحدود الائتمان وقوايم أسعارهم']; } catch (e0) {}
         if (typeof renderSidebar === 'function') renderSidebar();
         return;
