@@ -730,3 +730,20 @@ body.mz .mz-savebar{display:flex; align-items:center; gap:14px; margin-top:18px;
 body.mz .mz-ok{color:#059669; font-size:13px; margin:10px 0 0;}
 .mz-print__head .co__logo--empty{background:#fff; border:1.5px dashed #CBD5E1; border-radius:10px;}
 .mz-print__head .co__logo--img{object-fit:contain; background:#fff;}
+
+/* ===== label printing ===== */
+.mz-lblsheet{display:grid; gap:2mm; justify-content:center; align-content:start; padding:4mm; background:#fff; margin:0 auto; width:max-content;}
+.mz-lbl{border:1px dashed #E4E7EC; box-sizing:border-box; padding:1.5mm; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; overflow:hidden; background:#fff; text-align:center; gap:.5mm;}
+.mz-lbl__co{font-size:6.5pt; color:#475467; line-height:1.1;}
+.mz-lbl__name{font-size:8pt; font-weight:700; line-height:1.15; max-height:2.4em; overflow:hidden;}
+.mz-lbl__code{font-size:6.5pt; color:#667085; font-family:ui-monospace,monospace; letter-spacing:.3px;}
+.mz-lbl__bc{width:100%; display:flex; justify-content:center; align-items:center;}
+.mz-lbl__bc svg{max-width:100%; height:auto;}
+.mz-lbl__price{font-size:10pt; font-weight:800; color:#111827;}
+@media print{.mz-lbl{border:0;}}
+.mz-checkrow{display:flex; gap:20px; margin-top:12px; flex-wrap:wrap;}
+.mz-check{display:flex; align-items:center; gap:7px; font-size:12.5px; color:#475467; cursor:pointer;}
+.mz-check input{width:15px; height:15px; accent-color:#111827;}
+body.mz .mz-settings select{width:100%; height:38px; border:1px solid #E4E7EC; border-radius:8px; padding:0 8px;
+  font:inherit; background:#fff; color:#111827;}
