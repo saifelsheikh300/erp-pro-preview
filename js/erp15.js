@@ -740,6 +740,12 @@
       var i = +c.getAttribute('data-i');
       var b = c.querySelector('.e15-pos-badge');
       if (b) { b.textContent = POS.cart[i] || 0; b.style.display = POS.cart[i] ? '' : 'none'; }
+      else if (POS.cart[i]) {
+        var sp = document.createElement('span');
+        sp.className = 'e15-pos-badge';
+        sp.textContent = POS.cart[i];
+        c.appendChild(sp);
+      }
       c.classList.toggle('in', !!POS.cart[i]);
     });
   };
