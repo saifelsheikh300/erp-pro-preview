@@ -166,5 +166,8 @@
 .e15-grid-tbl th:nth-child(6), .e15-grid-tbl td:nth-child(6){width:13%;}
 .e15-grid-tbl th:nth-child(7), .e15-grid-tbl td:nth-child(7){width:76px; padding-left:12px;}
 
-.e15-sc-ico{display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; flex:0 0 16px;}
-.e15-sc-ico svg{display:block; width:14px; height:14px; stroke:#6b6b6b;}
+.e15-sc-ico{display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; flex:0 0 18px;}
+.e15-sc-ico svg{display:block; width:16px; height:16px; stroke:#525252; stroke-width:1.8; fill:none;}
+
+.e15-sc-i{font-size:13px; gap:8px; padding:6px 0;}
+.e15-sc{grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px 24px;}
