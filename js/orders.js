@@ -64,7 +64,7 @@
       + '<div class="ex-sub">' + (o.loaded ? filtered_().length + ' أوردر' : 'جاري التحميل') + '</div></div>'
       + '<div class="ex-actions"><button class="ex-btn" onclick="orReload_()">🔄 تحديث</button></div></div>'
       + '<div class="ex-bar"><span class="ex-lbl">بحث</span>'
-      + '<input type="text" id="orSearch" placeholder="رقم الأوردر أو اسم العميل" value="' + esc_(o.q) + '" oninput="orSearch_(this.value)" style="max-width:240px;">'
+      + '<input type="text" id="orSearch" placeholder="رقم الأوردر أو اسم العميل" value="' + esc_(o.q) + '" oninput="orSearch_(this.value)" style="width:260px;max-width:260px;">'
       + '<span class="ex-lbl">الحالة</span>'
       + '<select onchange="orStatus_(this.value)">' + opts + '</select></div>'
       + '<div id="orBox" style="background:var(--ex-panel);border:1px solid var(--ex-border);border-radius:12px;overflow:hidden;">' + tableHtml_() + '</div>'

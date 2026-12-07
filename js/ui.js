@@ -59,7 +59,7 @@
     + '.ex-btn.danger{background:#b91c1c;border-color:transparent;color:#fff;}'
     + '.ex-btn:disabled{opacity:.4;cursor:not-allowed;}'
     // ===== شريط الفلاتر =====
-    + '.ex-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border:1px solid var(--ex-border);border-radius:10px;background:var(--ex-panel);margin-bottom:12px;}'
+    + '.ex-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border:1px solid var(--ex-border);border-radius:10px;background:var(--ex-panel);margin-bottom:12px;width:100%;box-sizing:border-box;justify-content:flex-start;}.ex-bar input::placeholder{color:var(--ex-muted);opacity:1;}'
     + '.ex-bar input[type=text],.ex-bar select,.ex-bar input[type=number]{padding:7px 10px;border-radius:8px;border:1px solid var(--ex-borderStrong);background:var(--ex-inputBg);color:inherit;font-family:inherit;font-size:13px;}'
     + '.ex-bar .ex-lbl{font-size:12px;color:var(--ex-muted);margin-inline-end:2px;}'
     + '.ex-bar .cs-wrap{max-width:230px;min-width:170px;flex:0 0 auto;}'
